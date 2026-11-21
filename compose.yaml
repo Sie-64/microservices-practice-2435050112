@@ -112,8 +112,6 @@ services:
   # 用户服务
   user-service:
     build: ./services/user-service
-    ports:
-      - "8081:8081"
     depends_on:
       mysql-user:
         condition: service_started
@@ -127,8 +125,6 @@ services:
   # 🎯 车辆服务实例 1 (负载均衡节点 A)
   vehicle-service-1:
     build: ./services/vehicle-service
-    ports:
-      - "8082:8082"
     depends_on:
       mysql-vehicle:
         condition: service_started
@@ -140,11 +136,9 @@ services:
       - INSTANCE_NAME=vehicle-1
       - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
-  # 🎯 车辆服务实例 2 (负载均衡节点 B，外部端口 8086)
+  # 🎯 车辆服务实例 2 (负载均衡节点 B)
   vehicle-service-2:
     build: ./services/vehicle-service
-    ports:
-      - "8086:8082"
     depends_on:
       mysql-vehicle:
         condition: service_started
@@ -159,8 +153,6 @@ services:
   # 告警服务 (调用方)
   alert-service:
     build: ./services/alert-service
-    ports:
-      - "8083:8083"
     depends_on:
       mysql-alert:
         condition: service_started
@@ -179,8 +171,6 @@ services:
   # 驾驶行为服务
   driving-behavior-service:
     build: ./services/driving-behavior-service
-    ports:
-      - "8084:8084"
     depends_on:
       mysql-driving:
         condition: service_started
@@ -194,8 +184,6 @@ services:
   # 碳排服务
   carbon-service:
     build: ./services/carbon-service
-    ports:
-      - "8085:8085"
     depends_on:
       mysql-carbon:
         condition: service_started
