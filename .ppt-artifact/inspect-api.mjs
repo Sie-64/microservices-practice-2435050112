@@ -1,7 +1,7 @@
 import { FileBlob, PresentationFile } from "@oai/artifact-tool";
 
 const sourcePath =
-  "/Users/zhouyiming/Documents/work/micro_lesson/lesson/.codex-ppt-build/source-compatible.pptx";
+  "/Users/zhouyiming/Documents/work/micro_lesson/lesson/.ppt-build/source-compatible.pptx";
 const presentation = await PresentationFile.importPptx(
   await FileBlob.load(sourcePath),
 );

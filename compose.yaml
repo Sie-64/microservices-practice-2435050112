@@ -98,6 +98,17 @@ services:
 
   # ================= 微服务 =================
 
+  # API 网关
+  gateway-service:
+    build: ./services/gateway-service
+    ports:
+      - "8080:8080"  # 🎯 统一对外端口为 8080
+    depends_on:
+      - nacos
+      - vehicle-service-1
+    environment:
+      - NACOS_SERVER_ADDR=nacos:8848
+
   # 用户服务
   user-service:
     build: ./services/user-service

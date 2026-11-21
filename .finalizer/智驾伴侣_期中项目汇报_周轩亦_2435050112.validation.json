@@ -76,8 +76,8 @@
     "passed": true,
     "slideCount": 9,
     "sha256": "da4fdde378606f89d1d4eea8e85a2b2931552749201d5cacde9603dc13149882",
-    "runtimeNodeModules": "/Users/zhouyiming/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules",
-    "nodeExecutable": "/Users/zhouyiming/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node"
+    "runtimeNodeModules": "/Users/zhouyiming/.cache/runtime-cache/primary-runtime/dependencies/node/node_modules",
+    "nodeExecutable": "/Users/zhouyiming/.cache/runtime-cache/primary-runtime/dependencies/node/bin/node"
   },
   "nativeTableArithmetic": {
     "performed": true,

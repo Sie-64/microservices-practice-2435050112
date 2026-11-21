@@ -23,5 +23,5 @@ for font in fonts:
     run.font.size = Pt(16)
     run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), font)
 document.save(
-    "/Users/zhouyiming/Documents/work/micro_lesson/lesson/.codex-doc-build/test-fonts.docx"
+    "/Users/zhouyiming/Documents/work/micro_lesson/lesson/.doc-build/test-fonts.docx"
 )

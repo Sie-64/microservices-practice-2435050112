@@ -6,10 +6,10 @@ import { FileBlob, PresentationFile } from "@oai/artifact-tool";
 const workspaceDir =
   "/Users/zhouyiming/Documents/work/micro_lesson/lesson";
 const skillDir =
-  "/Users/zhouyiming/.codex/plugins/cache/openai-primary-runtime/presentations/26.905.11957/skills/presentations";
+  "/Users/zhouyiming/.assistant/plugins/cache/openai-primary-runtime/presentations/26.905.11957/skills/presentations";
 const sourcePath = path.join(
   workspaceDir,
-  ".codex-ppt-build/source-compatible.pptx",
+  ".ppt-build/source-compatible.pptx",
 );
 const originalSourcePath = path.join(
   workspaceDir,
@@ -19,10 +19,10 @@ const finalPath = path.join(
   workspaceDir,
   "outputs/智驾伴侣_期中项目汇报_周轩亦_2435050112.pptx",
 );
-const stagingDir = path.join(workspaceDir, ".codex-finalizer");
+const stagingDir = path.join(workspaceDir, ".finalizer");
 const previewDir = path.join(
   workspaceDir,
-  ".codex-ppt-artifact/rendered-final",
+  ".ppt-artifact/rendered-final",
 );
 
 const FONT = "Hiragino Sans GB";
@@ -376,7 +376,7 @@ const result = await finalizePresentation({
   candidatePath,
   finalPath,
   pythonExecutable:
-    "/Users/zhouyiming/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3.12",
+    "/Users/zhouyiming/.cache/runtime-cache/primary-runtime/dependencies/python/bin/python3.12",
   integrityValidatorPath: path.join(
     skillDir,
     "container_tools/inspect_presentation_package_integrity.py",
