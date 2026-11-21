@@ -25,6 +25,11 @@ spring:
           uri: lb://user-service
           predicates:
             - Path=/api/users/**
+        # 🎯 为了测试越权拦截，加上这条路由
+        - id: admin-route
+          uri: lb://user-service
+          predicates:
+            - Path=/api/admin/**
 
 # 🎯 暴露 actuator 的 health 端点供检查
 management:
