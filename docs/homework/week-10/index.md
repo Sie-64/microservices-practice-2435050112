@@ -21,3 +21,17 @@
 | Data ID | `user-service-dev.yaml` |
 | Group | `COURSE_GROUP` |
 | 配置项 | `app.jwt.expire-time` |
+
+## 2. 多环境配置
+
+### 实现思路
+
+- **隔离策略**：在 Nacos 中创建了 `user-service-dev.yaml` 和 `user-service-test.yaml` 两个配置文件，通过 Data ID 的后缀来区分环境。
+- **切换机制**：在服务本地配置中，通过修改 `spring.profiles.active=dev` 或 `test`，即可在启动时拉取对应环境的配置。
+- **配置清单**：详细的 Data ID、Group 及用途已记录在 `docs/configuration.md` 中。
+- **安全原则**：敏感数据保留在本地 `.env` 中，未提交至 Git，也未上传至 Nacos。
+
+### 运行命令与结果
+
+- 本地开发时，保持 `spring.profiles.active=dev`，服务读取 86400000ms。
+- 若需要测试环境，修改为 `test` 并重启服务，服务将自动拉取 `user-service-test.yaml` 中的 3600000ms。
