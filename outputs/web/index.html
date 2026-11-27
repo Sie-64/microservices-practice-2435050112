@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#071b2f" />
+    <meta
+      name="description"
+      content="智驾伴侣期中项目汇报，周轩亦，学号 2435050112。支持网页翻页、全屏演示与文件下载。"
+    />
+    <meta property="og:title" content="智驾伴侣 · 期中项目汇报" />
+    <meta
+      property="og:description"
+      content="面向车主的智能车辆服务平台，期中项目汇报网页放映版。"
+    />
+    <meta property="og:image" content="slides/slide-01.png" />
+    <title>智驾伴侣 · 期中项目汇报</title>
+    <link rel="icon" href="slides/slide-01.png" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#1" aria-label="返回第一页">
+          <span class="brand-mark" aria-hidden="true">智</span>
+          <span class="brand-copy">
+            <strong>智驾伴侣</strong>
+            <span>期中项目汇报 · 周轩亦</span>
+          </span>
+        </a>
+
+        <div class="toolbar" aria-label="演示控制">
+          <button class="text-button" id="overviewButton" type="button" title="缩略图总览 (O)">
+            <span class="grid-icon" aria-hidden="true"></span>
+            总览
+          </button>
+          <a class="text-button" href="downloads/智驾伴侣_期中项目汇报_周轩亦_2435050112.pdf" download>
+            <span class="download-icon" aria-hidden="true"></span>
+            PDF
+          </a>
+          <a
+            class="primary-button"
+            href="downloads/智驾伴侣_期中项目汇报_周轩亦_2435050112_修复版.pptx"
+            download
+          >
+            <span class="download-icon" aria-hidden="true"></span>
+            下载 PPTX
+          </a>
+          <button class="icon-button" id="fullscreenButton" type="button" title="全屏 (F)" aria-label="全屏">
+            <span class="fullscreen-icon" aria-hidden="true"></span>
+          </button>
+        </div>
+      </header>
+
+      <main class="viewer" id="viewer">
+        <section class="stage" id="stage" aria-label="演示文稿">
+          <div class="ambient ambient-one"></div>
+          <div class="ambient ambient-two"></div>
+
+          <div class="slide-frame" id="slideFrame">
+            <img
+              id="currentSlide"
+              class="current-slide"
+              src="slides/slide-01.png"
+              alt="智驾伴侣期中项目汇报，第 1 页"
+              draggable="false"
+            />
+            <div class="loading" id="loading" aria-hidden="true"></div>
+          </div>
+
+          <button class="nav-button nav-previous" id="previousButton" type="button" aria-label="上一页">
+            <span aria-hidden="true">‹</span>
+          </button>
+          <button class="nav-button nav-next" id="nextButton" type="button" aria-label="下一页">
+            <span aria-hidden="true">›</span>
+          </button>
+        </section>
+
+        <footer class="controls">
+          <div class="deck-meta">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>SMART DRIVE COMPANION</span>
+          </div>
+
+          <div class="pager" aria-label="页面导航">
+            <button class="pager-arrow" id="pagerPrevious" type="button" aria-label="上一页">←</button>
+            <div class="page-number">
+              <strong id="currentNumber">01</strong>
+              <span>/</span>
+              <span id="totalNumber">09</span>
+            </div>
+            <button class="pager-arrow" id="pagerNext" type="button" aria-label="下一页">→</button>
+          </div>
+
+          <div class="slide-dots" id="slideDots" aria-label="快速跳转"></div>
+        </footer>
+
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+      </main>
+    </div>
+
+    <div class="overview" id="overview" aria-hidden="true">
+      <div class="overview-panel" role="dialog" aria-modal="true" aria-labelledby="overviewTitle">
+        <div class="overview-header">
+          <div>
+            <p class="eyebrow">PRESENTATION OVERVIEW</p>
+            <h1 id="overviewTitle">全部页面</h1>
+          </div>
+          <button class="icon-button close-button" id="closeOverviewButton" type="button" aria-label="关闭总览">
+            <span aria-hidden="true">×</span>
+          </button>
+        </div>
+        <div class="overview-grid" id="overviewGrid"></div>
+        <p class="keyboard-hint">
+          键盘：← → 翻页 · Home / End 首尾页 · O 打开总览 · F 全屏 · Esc 退出
+        </p>
+      </div>
+    </div>
+
+    <noscript>
+      <p class="noscript">请启用 JavaScript 以使用网页放映功能。</p>
+    </noscript>
+    <script src="slideshow.js"></script>
+  </body>
+</html>

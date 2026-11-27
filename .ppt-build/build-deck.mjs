@@ -1,11 +1,15 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import JSZip from "jszip";
 import PptxGenJS from "pptxgenjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_DIR = path.join(ROOT, "outputs");
-const OUT_FILE = path.join(OUT_DIR, "智驾伴侣_期中项目汇报_可编辑.pptx");
+const OUT_FILE = path.join(
+  OUT_DIR,
+  "智驾伴侣_期中项目汇报_周轩亦_2435050112_更新版.pptx",
+);
 
 const FONT = "Hiragino Sans GB";
 const C = {
@@ -156,6 +160,16 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
   });
 }
 
+function addScreenshotCover(slide, filePath, x, y, w, h, altText) {
+  slide.addImage({
+    path: filePath,
+    x, y, w, h,
+    altText,
+    rounding: false,
+    sizing: { type: "cover", w, h },
+  });
+}
+
 // Slide 1: cover
 {
   const slide = pptx.addSlide();
@@ -186,7 +200,7 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
     bold: true,
     color: C.teal,
   });
-  addText(slide, "汇报人：[姓名 / 学号缩写]", 0.88, 5.56, 4.2, 0.3, {
+  addText(slide, "汇报人：周轩亦  ·  学号：2435050112", 0.88, 5.56, 4.8, 0.3, {
     fontSize: 13,
     color: C.muted,
   });
@@ -201,7 +215,7 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
     align: "right",
   });
   slide.addNotes(
-    "封面汇报人信息保留为占位文字，可在 PowerPoint 中直接替换姓名与学号缩写。",
+    "各位老师好，我是周轩亦。本次汇报说明智驾伴侣从单体应用演进到微服务、网关和 JWT 鉴权的当前实现。",
   );
 }
 
@@ -213,12 +227,12 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
 
   const leftItems = [
     ["01", "项目背景与主要用途", "从车主需求与套餐分层切入"],
-    ["02", "当前技术架构", "从单体应用演进为五个微服务"],
+    ["02", "当前技术架构", "五个业务服务加统一 API 网关"],
   ];
   const rightItems = [
-    ["03", "已完成的功能与技术工作", "数据边界、跨服务通信、部署与验证"],
-    ["04", "遇到的挑战与解决方案", "版本兼容、Nacos 端口、依赖失败"],
-    ["05", "尚未完成的内容与后续计划", "网关、配置中心、分布式事务与可观测性"],
+    ["03", "已完成的功能与技术工作", "网关鉴权、服务通信、部署与验证"],
+    ["04", "遇到的挑战与解决方案", "版本兼容、Nacos 端口、身份伪造"],
+    ["05", "剩余能力与后续计划", "网关补全、配置中心、分布式能力"],
   ];
 
   const drawItem = (item, x, y, w) => {
@@ -244,7 +258,9 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
     x: 6.18, y: 1.78, w: 0, h: 4.72,
     line: { color: C.line, width: 1 },
   });
-  slide.addNotes("汇报顺序：背景、架构、当前完成度、问题解决与后续路线。");
+  slide.addNotes(
+    "汇报顺序：背景、架构、当前完成度、问题解决与后续路线。当前版本已加入 API 网关、JWT 鉴权和双车辆实例。",
+  );
 }
 
 // Slide 3: background and uses
@@ -306,7 +322,6 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
     [bodyCell("碳排与 3D / AI 体验", { align: "left", bold: true }), bodyCell("—"), bodyCell("—"), bodyCell("✓")],
   ];
 
-  slide.addText("\uFEFF", { x: 5.58, y: 1.65, w: 0.01, h: 0.01 });
   addLabel(slide, "套餐功能矩阵", 5.62, 1.55, 2.3, C.blueDeep);
   slide.addTable(rows, {
     x: 5.62, y: 1.94, w: 7.02, h: 3.98,
@@ -322,182 +337,231 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
     color: C.muted,
     italic: true,
   });
-  slide.addNotes("套餐矩阵按 README 与原功能模块划分整理，已做成可编辑表格。");
+  slide.addNotes("套餐矩阵按 README 与原功能模块划分整理，按车主套餐区分车辆、告警、驾驶分析和碳排能力。");
 }
 
 // Slide 4: architecture
 {
   const slide = addNewSlide(4);
-  addHeader(slide, "02", "ARCHITECTURE", "当前技术架构", "单体应用已拆分为五个核心微服务");
-
-  addText(slide, "5", 0.77, 1.61, 1.22, 0.92, {
-    fontSize: 58,
-    bold: true,
-    color: C.sky,
-  });
-  addText(slide, "个核心微服务", 1.72, 1.73, 2.22, 0.45, {
-    fontSize: 19,
-    bold: true,
-    color: C.ink,
-  });
-  addText(slide, "按业务边界拆分，统一注册到 COURSE_GROUP。", 0.78, 2.45, 3.05, 0.68, {
-    fontSize: 15,
-    color: C.inkSoft,
-    valign: "top",
-    lineSpacingMultiple: 1.18,
-  });
-  addLabel(slide, "数据边界", 0.78, 3.36, 1.4, C.teal);
-  addText(slide, "每个服务只读写自己的数据库，不建立跨库外键。", 0.78, 3.7, 3.05, 0.78, {
-    fontSize: 14.5,
-    color: C.inkSoft,
-    valign: "top",
-  });
-  addLabel(slide, "远程依赖", 0.78, 4.67, 1.4, C.amber);
-  addText(
+  addHeader(
     slide,
-    [
-      { text: "alert-service", options: { bold: true, color: C.blueDeep } },
-      { text: "  发现并校验  ", options: { color: C.muted } },
-      { text: "vehicle-service", options: { bold: true, color: C.blueDeep } },
-      { text: "\n", options: {} },
-      { text: "driving-behavior-service", options: { bold: true, color: C.blueDeep } },
-      { text: "  校验车辆\n", options: { color: C.muted } },
-      { text: "carbon-service", options: { bold: true, color: C.blueDeep } },
-      { text: "  读取驾驶月报", options: { color: C.muted } },
-    ],
-    0.78, 5.02, 3.15, 0.9,
-    { fontSize: 11.8, color: C.inkSoft, valign: "top", breakLine: false },
+    "02",
+    "ARCHITECTURE",
+    "当前技术架构",
+    "API 网关统一承接外部流量，下游服务在 Compose 内网通信",
   );
 
+  addLabel(slide, "服务、访问方式与数据归属", 0.7, 1.5, 3.4, C.blueDeep);
+
+  const border = { type: "solid", color: C.line, pt: 1 };
+  const headerCell = (text, align = "center") => ({
+    text,
+    options: {
+      bold: true,
+      color: C.white,
+      fill: { color: C.blueDeep },
+      align,
+      valign: "mid",
+      margin: 0.05,
+    },
+  });
+  const bodyCell = (text, options = {}) => ({
+    text,
+    options: {
+      color: options.color ?? C.inkSoft,
+      fill: { color: options.fill ?? C.white },
+      align: options.align ?? "left",
+      valign: "mid",
+      bold: options.bold ?? false,
+      margin: 0.05,
+    },
+  });
+
   const services = [
-    ["user-service", "8081", "车主与套餐", "user_db"],
-    ["vehicle-service", "8082", "车辆档案", "vehicle_db"],
-    ["alert-service", "8083", "告警与分级", "alert_db"],
-    ["driving-behavior-service", "8084", "行为与月报", "driving_db"],
-    ["carbon-service", "8085", "碳排报告", "carbon_db"],
+    ["gateway-service", "8080", "统一入口、路由与 JWT 鉴权", "无业务库"],
+    ["user-service", "8081", "车主、套餐与登录发 Token", "user_db"],
+    ["vehicle-service", "8082 × 2", "车辆档案，双实例负载均衡", "vehicle_db"],
+    ["alert-service", "8083", "告警记录与等级校验", "alert_db"],
+    ["driving-behavior-service", "8084", "驾驶事件、评分与月报", "driving_db"],
+    ["carbon-service", "8085", "碳排计算与历史报告", "carbon_db"],
   ];
 
-  addLabel(slide, "业务服务", 4.24, 1.43, 2.0);
-  addLabel(slide, "职责", 7.48, 1.43, 1.2, C.teal);
-  addLabel(slide, "独立数据库", 9.92, 1.43, 1.8, C.amber);
+  const rows = [
+    [
+      headerCell("服务", "left"),
+      headerCell("服务端口"),
+      headerCell("主要职责", "left"),
+      headerCell("独立数据库"),
+    ],
+    ...services.map(([name, port, duty, db], index) =>
+      [
+        bodyCell(name, {
+          color: C.blueDeep,
+          bold: true,
+          fill: index % 2 === 0 ? C.white : "E7F4FA",
+        }),
+        bodyCell(`:${port}`, {
+          align: "center",
+          fill: index % 2 === 0 ? C.white : "E7F4FA",
+        }),
+        bodyCell(duty, {
+          fill: index % 2 === 0 ? C.white : "E7F4FA",
+        }),
+        bodyCell(db, {
+          align: "center",
+          fill: index % 2 === 0 ? C.white : "E7F4FA",
+        }),
+      ],
+    ),
+  ];
 
-  services.forEach(([name, port, duty, db], i) => {
-    const y = 1.82 + i * 0.78;
-    slide.addShape(pptx.ShapeType.rect, {
-      x: 4.18, y, w: 3.22, h: 0.56,
-      fill: { color: i % 2 === 0 ? C.white : "E7F4FA" },
-      line: { color: C.line, width: 1 },
-    });
-    addText(slide, name, 4.34, y + 0.02, 2.25, 0.23, {
-      fontSize: 12,
-      bold: true,
-      color: C.blueDeep,
-    });
-    addText(slide, `:${port}`, 6.43, y + 0.02, 0.78, 0.23, {
-      fontSize: 10.5,
-      color: C.muted,
-    });
-    addText(slide, duty, 7.45, y + 0.02, 1.82, 0.5, {
-      fontSize: 12.5,
-      color: C.inkSoft,
-    });
-    slide.addShape(pptx.ShapeType.line, {
-      x: 9.38, y: y + 0.28, w: 0.45, h: 0,
-      line: { color: C.sky, width: 1.5, endArrowType: "triangle" },
-    });
-    slide.addShape(pptx.ShapeType.rect, {
-      x: 9.92, y: y + 0.07, w: 1.57, h: 0.42,
-      fill: { color: C.white },
-      line: { color: C.sky, width: 1 },
-    });
-    addText(slide, db, 10.05, y + 0.05, 1.33, 0.26, {
-      fontSize: 11.3,
-      color: C.inkSoft,
-      align: "center",
-    });
+  slide.addTable(rows, {
+    x: 0.7,
+    y: 1.82,
+    w: 11.92,
+    h: 3.12,
+    colW: [3.15, 1.2, 5.05, 2.52],
+    rowH: [0.44, 0.44, 0.44, 0.46, 0.44, 0.46, 0.44],
+    fontFace: FONT,
+    fontSize: 11.5,
+    border,
+    autoPage: false,
   });
+
+  addLabel(slide, "访问边界", 0.7, 5.08, 1.3, C.amber);
+  addText(
+    slide,
+    "只有 gateway-service 映射宿主机 8080；其余业务端口只在 Docker 内网使用。",
+    0.7,
+    5.38,
+    5.55,
+    0.56,
+    {
+      fontSize: 12.2,
+      color: C.inkSoft,
+      valign: "top",
+      lineSpacingMultiple: 1.12,
+    },
+  );
+
+  addLabel(slide, "调用关系", 6.66, 5.08, 1.3, C.teal);
+  addText(
+    slide,
+    "网关以 lb:// 转发车辆、告警、用户请求；告警用 OpenFeign 校验车辆，碳排读取驾驶月报。",
+    6.66,
+    5.38,
+    5.95,
+    0.56,
+    {
+      fontSize: 12.2,
+      color: C.inkSoft,
+      valign: "top",
+      lineSpacingMultiple: 1.12,
+    },
+  );
 
   slide.addShape(pptx.ShapeType.roundRect, {
-    x: 4.18, y: 5.88, w: 8.18, h: 0.58,
+    x: 0.7,
+    y: 6.24,
+    w: 11.92,
+    h: 0.46,
     rectRadius: 0.08,
     fill: { color: C.blueDeep },
-    line: { color: C.blueDeep, width: 1 },
+    line: { color: C.blueDeep, width: 0 },
   });
-  addText(slide, "Nacos 3.2.4  ·  COURSE_GROUP  ·  服务注册与发现", 4.47, 5.97, 7.58, 0.32, {
-    fontSize: 14,
-    bold: true,
-    color: C.white,
-    align: "center",
-  });
-  addText(slide, "基础设施", 10.02, 5.98, 1.85, 0.3, {
-    fontSize: 12,
-    color: C.blue,
-    bold: true,
-    align: "right",
-  });
-  slide.addNotes("架构页按项目中真实落地的五个服务、端口和数据库绘制，全部为可编辑图形。");
+  addText(
+    slide,
+    "Nacos 3.2.4  ·  COURSE_GROUP  ·  六服务注册、双实例发现与 lb:// 路由",
+    1.15,
+    6.31,
+    11.0,
+    0.3,
+    {
+      fontSize: 13.3,
+      bold: true,
+      color: C.white,
+      align: "center",
+    },
+  );
+  slide.addNotes(
+    "架构依据当前 compose.yaml、gateway-service 配置与五个业务服务代码。外部仅映射网关 8080，vehicle-service 启动两个实例，共同使用 vehicle_db。",
+  );
 }
 
 // Slide 5: completed business functions and code
 {
   const slide = addNewSlide(5);
-  addHeader(slide, "03", "IMPLEMENTATION", "已完成的功能与代码", "业务规则已经落到服务层");
+  addHeader(
+    slide,
+    "03",
+    "IMPLEMENTATION",
+    "已完成的功能与代码",
+  );
 
   const items = [
-    ["01", "独立数据读写", "各服务拥有独立数据库，只保留业务 ID，不建立跨库外键。"],
-    ["02", "跨服务通信", "通过 DiscoveryClient 获取实例，再由 RestTemplate 发起请求。"],
-    ["03", "业务规则校验", "告警等级限定为 1–3；找不到实例返回 503；车辆不存在返回 400。"],
+    ["01", "统一入口与路由", "gateway-service 监听 8080，以 lb:// 转发车辆、告警与用户请求。"],
+    ["02", "JWT 与角色权限", "登录签发角色 Token；无 Token 返回 401，普通用户越权返回 403。"],
+    ["03", "跨服务通信", "告警使用 OpenFeign；驾驶行为和碳排使用 DiscoveryClient 与 RestTemplate。"],
+    ["04", "业务规则校验", "告警等级限定为 1–3；车辆不存在返回 400，依赖实例缺失返回 503。"],
   ];
   items.forEach(([number, title, body], i) => {
-    const y = 1.54 + i * 1.55;
-    addText(slide, number, 0.7, y, 0.52, 0.3, {
-      fontSize: 11,
+    const y = 1.38 + i * 1.18;
+    addText(slide, number, 0.7, y, 0.5, 0.28, {
+      fontSize: 10.5,
       bold: true,
       color: C.sky,
     });
-    addText(slide, title, 1.2, y - 0.05, 3.95, 0.38, {
-      fontSize: 18,
+    addText(slide, title, 1.2, y - 0.05, 4.1, 0.34, {
+      fontSize: 16.5,
       bold: true,
       color: C.ink,
     });
-    addText(slide, body, 1.2, y + 0.42, 4.18, 0.72, {
-      fontSize: 14,
+    addText(slide, body, 1.2, y + 0.36, 4.32, 0.64, {
+      fontSize: 12.2,
       color: C.inkSoft,
       valign: "top",
-      lineSpacingMultiple: 1.2,
+      lineSpacingMultiple: 1.16,
     });
   });
-  addText(slide, "关键顺序：先发现实例，再校验车辆，最后写入本地数据库。", 0.72, 6.06, 5.0, 0.42, {
-    fontSize: 13,
+  addText(slide, "统一鉴权后，服务再完成实例发现、业务校验与本地落库。", 0.72, 6.2, 4.9, 0.42, {
+    fontSize: 12.5,
     bold: true,
     color: C.blueDeep,
   });
 
   addPictureFrame(slide, 5.92, 1.36, 6.56, 4.95, "F8FCFE");
-  addScreenshot(
+  addScreenshotCover(
     slide,
-    path.join(ROOT, "docs/homework/week-07/screenshots/ca1519abd299555453e7aa836df4f7ae.png"),
-    6.03, 1.46, 6.34, 4.76,
-    "AlertService.java 中通过 DiscoveryClient 获取 vehicle-service 实例并校验车辆的代码截图",
+    path.join(ROOT, "docs/homework/week-09/screenshots/709fe06765ccb9800cfa3f358b0e942d.png"),
+    6.03, 1.48, 6.34, 4.63,
+    "gateway-service 的 application.yml 路由配置截图",
   );
-  addText(slide, "AlertService.java：实例为空时阻断请求，校验通过后才落库", 5.96, 6.44, 6.43, 0.3, {
+  addText(slide, "gateway-service / application.yml：统一入口与 lb:// 路由", 5.96, 6.44, 6.43, 0.3, {
     fontSize: 10.5,
     color: C.muted,
     align: "center",
   });
-  slide.addNotes("代码截图来自 docs/homework/week-07/screenshots，可在 PowerPoint 中直接替换。");
+  slide.addNotes(
+    "网关路由来自 gateway-service/application.yml；鉴权来自 AuthFilter 和用户服务 AuthController。截图取自第九周任务记录。",
+  );
 }
 
 // Slide 6: deployment and verification
 {
   const slide = addNewSlide(6);
-  addHeader(slide, "03", "IMPLEMENTATION", "已完成的技术工作：环境与部署", "容器化、服务发现、自动化验证");
+  addHeader(
+    slide,
+    "03",
+    "IMPLEMENTATION",
+    "运行验证：部署、负载均衡与鉴权",
+    "统一外网入口，下游服务保留在 Compose 内网",
+  );
 
   const workItems = [
-    ["容器化", "多阶段 Dockerfile，将服务打包为轻量级镜像。"],
-    ["一键编排", "Docker Compose 管理五个业务服务及对应数据库。"],
-    ["注册中心", "Nacos 3.2.4 开启鉴权，服务统一注册至 COURSE_GROUP。"],
-    ["自动化验证", "11 个测试全部通过；健康检查与服务下线恢复流程已验证。"],
+    ["容器隔离", "多阶段 Dockerfile 构建镜像；业务端口不映射宿主机。"],
+    ["统一编排", "Compose 管理网关、五个业务服务和五个独立数据库。"],
+    ["服务发现", "Nacos 3.2.4 的 COURSE_GROUP；车辆服务启动双实例。"],
+    ["自动化验证", "11 个服务测试通过；网关鉴权脚本 4 项断言通过。"],
   ];
   workItems.forEach(([title, body], i) => {
     const y = 1.53 + i * 1.24;
@@ -506,13 +570,13 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
       bold: true,
       color: C.sky,
     });
-    addText(slide, title, 1.18, y - 0.04, 1.25, 0.34, {
-      fontSize: 16,
+    addText(slide, title, 1.18, y - 0.04, 1.36, 0.34, {
+      fontSize: 15.5,
       bold: true,
       color: C.ink,
     });
-    addText(slide, body, 2.42, y - 0.08, 2.7, 0.76, {
-      fontSize: 13,
+    addText(slide, body, 2.57, y - 0.08, 2.62, 0.78, {
+      fontSize: 12.3,
       color: C.inkSoft,
       valign: "top",
       lineSpacingMultiple: 1.16,
@@ -523,46 +587,53 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
   addPictureFrame(slide, 5.4, 1.74, 7.2, 3.7, "F8FCFE");
   addScreenshot(
     slide,
-    path.join(ROOT, "docs/homework/week-07/screenshots/697f1c0660ad89d3f336e4c49512bf53.png"),
+    path.join(ROOT, "docs/homework/week-09/screenshots/a79235533b17565ccc83dcdee32a2182.png"),
     5.5, 1.84, 6.99, 3.5,
-    "Nacos 控制台服务列表截图，显示 COURSE_GROUP 下五个健康服务",
+    "网关鉴权自动化测试截图，显示四项断言全部通过",
   );
-  addText(slide, "COURSE_GROUP", 5.45, 5.63, 2.25, 0.3, {
+  addText(slide, "auth-test.sh", 5.45, 5.63, 2.25, 0.3, {
     fontSize: 12,
     bold: true,
     color: C.blueDeep,
   });
-  addText(slide, "5 个服务", 8.0, 5.56, 1.25, 0.44, {
-    fontSize: 24,
+  addText(slide, "4 项通过", 7.68, 5.56, 1.75, 0.44, {
+    fontSize: 23,
     bold: true,
     color: C.ink,
   });
-  addText(slide, "每个服务 1 个健康实例", 9.25, 5.68, 2.15, 0.3, {
+  addText(slide, "401 / 登录 / 200 / 403", 9.38, 5.68, 2.18, 0.3, {
     fontSize: 12,
     color: C.muted,
   });
-  addText(slide, "2026-11-07 实测", 11.3, 5.65, 1.18, 0.3, {
-    fontSize: 10.5,
+  addText(slide, "11-21 实测", 11.68, 5.65, 0.9, 0.3, {
+    fontSize: 10,
     color: C.muted,
     align: "right",
   });
-  addText(slide, "smoke-test.sh  ·  verify-discovery.sh", 5.47, 6.14, 4.85, 0.3, {
+  addText(slide, "bash scripts/auth-test.sh", 5.47, 6.14, 4.85, 0.3, {
     fontSize: 11,
     color: C.teal,
     bold: true,
   });
-  slide.addNotes("Nacos 截图来自项目实测记录，显示 COURSE_GROUP 下五个服务的健康实例。");
+  slide.addNotes(
+    "容器与端口配置依据当前 compose.yaml；鉴权结果来自第九周 auth-test.sh 实测截图。车辆服务使用两个 Nacos 实例验证负载均衡。",
+  );
 }
 
 // Slide 7: challenges
 {
   const slide = addNewSlide(7);
-  addHeader(slide, "04", "CHALLENGES", "遇到的挑战与解决方案", "先定位边界，再恢复业务闭环");
+  addHeader(
+    slide,
+    "04",
+    "CHALLENGES",
+    "遇到的挑战与解决方案",
+  );
 
   const challenges = [
     ["01", "版本兼容性冲突", "Spring Boot 4 与 Spring Cloud Alibaba 版本不匹配，服务无法连接。", "统一为 Spring Boot 3.2.x、Java 17 与 SCA 2023.0.1.0。"],
-    ["02", "Nacos 3 端口与路径变化", "访问 8848 控制台返回空响应。", "控制台使用 18080，SDK 使用 8848 / 9848，并通过环境变量隔离。"],
-    ["03", "跨服务依赖失败产生脏数据风险", "依赖服务不可用时，请求可能绕过业务校验。", "增加实例空判断并返回 503；车辆不存在返回 400，阻断落库。"],
+    ["02", "Nacos 3 端口与鉴权开关变化", "控制台、HTTP API 和 gRPC 端口不同，登录凭据也需要单独初始化。", "控制台使用 18080，SDK 使用 8848 / 9848，环境变量集中管理。"],
+    ["03", "网关身份伪造与直连风险", "客户端可能伪造 X-User-Role，或绕过网关直接访问后端。", "网关覆盖角色头；业务端口不映射宿主机；越权请求返回 403。"],
   ];
   challenges.forEach(([number, title, problem, solution], i) => {
     const y = 1.45 + i * 1.62;
@@ -595,50 +666,58 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
   addPictureFrame(slide, 9.14, 1.78, 3.48, 1.72, "F8FCFE");
   addScreenshot(
     slide,
-    path.join(ROOT, "docs/homework/week-07/screenshots/47ff001d932dbbef41e88afee8490472.png"),
+    path.join(ROOT, "docs/homework/week-09/screenshots/4d314d6470248773d145646177c3c31e.png"),
     9.23, 1.89, 3.3, 1.47,
-    "车辆服务下线后，alert-service 返回 503 的终端截图",
+    "普通用户伪造管理员角色请求头后被网关拒绝的终端截图",
   );
-  addText(slide, "vehicle-service 下线后返回 503", 9.18, 3.54, 3.42, 0.3, {
+  addText(slide, "伪造 ROLE_ADMIN 仍返回 403", 9.18, 3.54, 3.42, 0.3, {
     fontSize: 10.5,
     color: C.muted,
     align: "center",
   });
   addLabel(slide, "验证链路", 9.18, 4.08, 1.5, C.blue);
-  addText(slide, "正常 200", 9.2, 4.48, 3.35, 0.2, {
+  addText(slide, "未登录 401", 9.2, 4.48, 3.35, 0.2, {
     fontSize: 12,
     bold: true,
     color: C.teal,
   });
-  addText(slide, "实例下线 503", 9.2, 4.87, 3.35, 0.2, {
+  addText(slide, "合法请求 200", 9.2, 4.87, 3.35, 0.2, {
+    fontSize: 12,
+    bold: true,
+    color: C.teal,
+  });
+  addText(slide, "伪造管理员 403", 9.2, 5.26, 3.35, 0.2, {
     fontSize: 12,
     bold: true,
     color: C.amber,
   });
-  addText(slide, "恢复后 200", 9.2, 5.26, 3.35, 0.2, {
-    fontSize: 12,
-    bold: true,
-    color: C.teal,
-  });
-  addText(slide, "请求在失败阶段被拦截，没有形成无效告警记录。", 9.2, 5.8, 3.32, 0.58, {
+  addText(slide, "网关先覆盖身份头，下游服务只在内网接收请求。", 9.2, 5.8, 3.32, 0.58, {
     fontSize: 10.7,
     color: C.inkSoft,
     valign: "top",
     lineSpacingMultiple: 1.1,
   });
-  slide.addNotes("右侧截图来自 true 环境验证：vehicle-service 下线后，alert-service 返回 503。");
+  slide.addNotes(
+    "右侧截图来自第九周安全验证：普通用户 Token 配合伪造 X-User-Role: ROLE_ADMIN，网关仍返回 403。",
+  );
 }
 
 // Slide 8: gaps and next steps
 {
   const slide = addNewSlide(8);
-  addHeader(slide, "05", "ROADMAP", "尚未完成的内容与后续计划", "当前边界清晰，后续按基础设施能力逐步扩展");
+  addHeader(
+    slide,
+    "05",
+    "ROADMAP",
+    "剩余能力与后续计划",
+    "网关和 JWT 已完成，下一步补齐全部业务入口",
+  );
 
   addLabel(slide, "当前未实现", 0.7, 1.53, 1.7, C.amber);
   const gaps = [
-    ["前端与聚合", "前端 UI、BFF 聚合层"],
-    ["复杂业务", "3D 建模、AI 助手、预测性维护"],
-    ["分布式能力", "Seata 分布式事务、消息队列"],
+    ["前端与体验", "前端 UI、BFF 聚合层、3D 建模与 AI 助手"],
+    ["网关补全", "驾驶行为、月报和碳排接口尚未加入网关路由"],
+    ["运维能力", "配置中心、消息队列、分布式事务与可观测性"],
   ];
   gaps.forEach(([title, body], i) => {
     const y = 2.02 + i * 1.5;
@@ -647,10 +726,11 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
       bold: true,
       color: C.ink,
     });
-    addText(slide, body, 2.18, y - 0.02, 3.0, 0.56, {
-      fontSize: 13,
+    addText(slide, body, 2.18, y - 0.02, 3.38, 0.68, {
+      fontSize: 12.4,
       color: C.inkSoft,
       valign: "top",
+      lineSpacingMultiple: 1.12,
     });
   });
   addRule(slide, 0.7, 6.24, 4.56, C.line, 1);
@@ -661,8 +741,8 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
     line: { color: C.line, width: 2 },
   });
   const roadmap = [
-    ["阶段一", "API 网关", "Spring Cloud Gateway 统一鉴权与路由"],
-    ["阶段二", "配置中心", "Nacos Config 管理环境配置并支持动态刷新"],
+    ["阶段一", "网关补全", "补齐驾驶行为与碳排路由，并更新冒烟、发现脚本"],
+    ["阶段二", "配置治理", "Nacos Config 管理环境配置并支持动态刷新"],
     ["阶段三", "可观测性", "SkyWalking 链路追踪与 Prometheus + Grafana 监控"],
   ];
   roadmap.forEach(([stage, title, body], i) => {
@@ -691,11 +771,13 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
   });
   addText(
     slide,
-    "优先补齐统一入口与配置治理，再引入事务、消息与监控能力。",
+    "先覆盖全部业务入口与验证脚本，再补配置、消息与监控能力。",
     5.67, 6.05, 6.85, 0.5,
     { fontSize: 13.5, bold: true, color: C.blueDeep, valign: "top" },
   );
-  slide.addNotes("路线按依赖关系排序：先统一入口与配置，再补充分布式能力与可观测性。");
+  slide.addNotes(
+    "当前网关只覆盖车辆、告警、用户与管理路由，驾驶行为和碳排路由仍需补齐。smoke-test.sh 与 verify-discovery.sh 也需要适配网关统一入口和双实例命名。",
+  );
 }
 
 // Slide 9: closing
@@ -728,9 +810,33 @@ function addScreenshot(slide, filePath, x, y, w, h, altText) {
     color: C.muted,
     align: "right",
   });
-  slide.addNotes("结束页。可在此处补充答辩联系方式。");
+  slide.addNotes("以上是智驾伴侣项目的当前完成情况。感谢老师，欢迎批评指正。");
 }
 
 await fs.rm(`${OUT_FILE}.tmp`, { force: true });
 await pptx.writeFile({ fileName: OUT_FILE });
+
+// PptxGenJS 4.0.1 emits one duplicate slide-master content-type override per
+// additional slide. Remove the unused overrides so the package is valid.
+const workbookBuffer = await fs.readFile(OUT_FILE);
+const archive = await JSZip.loadAsync(workbookBuffer);
+const contentTypesPart = archive.file("[Content_Types].xml");
+if (!contentTypesPart) {
+  throw new Error("Missing [Content_Types].xml");
+}
+const originalContentTypes = await contentTypesPart.async("string");
+const cleanedContentTypes = originalContentTypes.replace(
+  /<Override PartName="\/ppt\/slideMasters\/slideMaster[2-9]\.xml"[^>]*\/>\s*/g,
+  "",
+);
+archive.file("[Content_Types].xml", cleanedContentTypes);
+await fs.writeFile(
+  OUT_FILE,
+  await archive.generateAsync({
+    type: "nodebuffer",
+    compression: "DEFLATE",
+    compressionOptions: { level: 6 },
+  }),
+);
+
 console.log(OUT_FILE);
