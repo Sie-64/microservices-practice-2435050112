@@ -15,6 +15,7 @@ import java.util.Map;
 @RequestMapping("/api/users")
 public class AuthController {
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+    private final JwtUtil jwtUtil;
 
     // 密文对应明文：user / 123456。
     private final String userHash =
@@ -22,6 +23,10 @@ public class AuthController {
     // 密文对应明文：admin / admin123。
     private final String adminHash =
             "$2y$10$dJy4OUq6WbR41wtCIy57Su7CKH/qfOfLo/WvuAOqI1CPwd59ydJt2";
+
+    public AuthController(JwtUtil jwtUtil) {
+        this.jwtUtil = jwtUtil;
+    }
 
     @PostMapping("/login")
     public Map<String, String> login(@RequestBody Map<String, String> request) {
@@ -44,7 +49,7 @@ public class AuthController {
 
     private Map<String, String> buildLoginResponse(String username, String role) {
         return Map.of(
-                "token", JwtUtil.generateToken(username, role),
+                "token", jwtUtil.generateToken(username, role),
                 "role", role
         );
     }

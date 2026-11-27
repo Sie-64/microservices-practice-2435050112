@@ -119,6 +119,8 @@ services:
         condition: service_healthy
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
+      - NACOS_GROUP=COURSE_GROUP
+      - SPRING_PROFILES_ACTIVE=dev
       - MYSQL_PASSWORD=12345678
       - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
