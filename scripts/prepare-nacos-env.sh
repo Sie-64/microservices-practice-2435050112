@@ -54,7 +54,7 @@ def ensure(key, default, placeholders=()):
 ensure(
     "MYSQL_ROOT_PASSWORD",
     secrets.token_urlsafe(24),
-    {"change_me", "your_secure_password_here"},
+    {"change_me", "your_secure_password_here", "your_mysql_root_password_here"},
 )
 ensure("MYSQL_NACOS_USER", "nacos")
 ensure(
@@ -63,22 +63,22 @@ ensure(
     {"change_me", "change_me_nacos"},
 )
 ensure("NACOS_USERNAME", "nacos")
-ensure("NACOS_PASSWORD", "")
+ensure("NACOS_PASSWORD", "", {"your_nacos_admin_password"})
 ensure("NACOS_GROUP", "COURSE_GROUP")
 ensure(
     "NACOS_AUTH_TOKEN",
     base64.b64encode(secrets.token_bytes(32)).decode("ascii"),
-    {"change_me", "replace_with_base64_secret"},
+    {"change_me", "replace_with_base64_secret", "your_secure_base64_token_here"},
 )
 ensure(
     "NACOS_AUTH_IDENTITY_KEY",
     "nacos-" + secrets.token_hex(8),
-    {"change_me", "replace_me"},
+    {"change_me", "replace_me", "serverIdentity"},
 )
 ensure(
     "NACOS_AUTH_IDENTITY_VALUE",
     secrets.token_hex(32),
-    {"change_me", "replace_me"},
+    {"change_me", "replace_me", "security"},
 )
 ensure("NACOS_SERVER_ADDR", "nacos:8848")
 if values.get("NACOS_SERVER_ADDR") == "localhost:8848":

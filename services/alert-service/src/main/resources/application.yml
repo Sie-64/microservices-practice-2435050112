@@ -8,7 +8,7 @@ spring:
     # 1. 连自己的数据库：mysql-alert 的 alert_db
     url: jdbc:mysql://mysql-alert:3306/alert_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: ${MYSQL_USERNAME:root}
-    password: ${MYSQL_PASSWORD:12345678} # 默认为 12345678，如果本地密码不同请修改
+    password: ${MYSQL_PASSWORD:}
   jpa:
     hibernate:
       ddl-auto: update

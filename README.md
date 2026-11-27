@@ -220,33 +220,51 @@ Git。`.env.example` 只包含占位值。详细部署和验证记录见
 ## 自动化测试与验证
 
 ### 1. 健康检查脚本
+
 在仓库根目录执行以下命令一键检查 Nacos 控制台与所有微服务的健康状况：
+
 ```bash
 bash scripts/smoke-test.sh
-markdown
+```
+
 该脚本会检查 Nacos 控制台 (18080) 的 HTTP 可访问性，以及 5 个微服务的 /actuator/health 接口。只要任一项返回非 200 状态码，脚本就会立即打印错误并以非零状态码（exit 1）退出，防止将错误忽略。
 
-2. 服务发现与容错验证
+### 2. 服务发现与容错验证
+
 通过运行以下脚本，可以一键体验“正常调用 -> 服务下线报错 -> 服务恢复”的完整流程：
 
-bash
+```bash
 bash scripts/verify-discovery.sh
+```
+
 该脚本会自动创建测试车辆，并验证 alert-service 能否通过 Nacos 动态发现 vehicle-service。
 
-3. Nacos 服务列表查看
+### 3. Nacos 服务列表查看
+
 启动所有业务服务后，请在浏览器访问控制台 http://localhost:18080/，登录后进入“服务管理” -> “服务列表”，即可查看 COURSE_GROUP 分组下的 5 个服务及其动态分配的实例 IP 与端口。
 
-4. 环境隔离测试
+### 4. 环境隔离测试
+
 各微服务的测试类均在 src/test 目录下，为了确保测试不依赖真实环境：
 
-测试配置中已强制关闭 Nacos 自动注册（spring.cloud.nacos.discovery.enabled=false）。
-
-使用 H2 内存数据库替代真实 MySQL。
-
-使用 Mockito 模拟远程响应。
+- 测试配置中已强制关闭 Nacos 自动注册（spring.cloud.nacos.discovery.enabled=false）。
+- 使用 H2 内存数据库替代真实 MySQL。
+- 使用 Mockito 模拟远程响应。
 
 进入特定服务目录执行测试的命令如下：
 
-bash
+```bash
 cd services/alert-service
 ./mvnw test
+```
+
+## 环境变量配置说明（本地开发必看）
+
+为了确保敏感信息（如数据库密码、Nacos 鉴权密钥）不泄露到版本库，本项目使用 `.env` 文件管理环境变量。
+
+### 本地设置步骤
+
+1. 在项目根目录，复制模板文件：`cp .env.example .env`
+2. 打开 `.env` 文件，将其中的占位符替换为你本地的真实密码和 Token。
+3. 确保 `.env` 文件已被 `.gitignore` 忽略，**切勿将其提交到 GitHub**。
+4. 执行 `docker compose up -d` 时，Docker Compose 会自动读取 `.env` 中的变量并注入到容器中。

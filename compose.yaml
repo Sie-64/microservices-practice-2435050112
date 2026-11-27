@@ -8,9 +8,9 @@ services:
       - MODE=standalone
       # Nacos 3.x 的启动脚本即使关闭鉴权，也要求 token 存在。
       - NACOS_AUTH_ENABLE=false
-      - NACOS_AUTH_TOKEN=${NACOS_AUTH_TOKEN:-VGhpc0lzQVNlY3JldEtleUZvck5hY29zQXV0aGVudGljYXRpb24xMjM0NTY=}
-      - NACOS_AUTH_IDENTITY_KEY=${NACOS_AUTH_IDENTITY_KEY:-serverIdentity}
-      - NACOS_AUTH_IDENTITY_VALUE=${NACOS_AUTH_IDENTITY_VALUE:-security}
+      - NACOS_AUTH_TOKEN=${NACOS_AUTH_TOKEN:?NACOS_AUTH_TOKEN must be set in .env}
+      - NACOS_AUTH_IDENTITY_KEY=${NACOS_AUTH_IDENTITY_KEY:?NACOS_AUTH_IDENTITY_KEY must be set in .env}
+      - NACOS_AUTH_IDENTITY_VALUE=${NACOS_AUTH_IDENTITY_VALUE:?NACOS_AUTH_IDENTITY_VALUE must be set in .env}
       # Nacos 3 的 Console/Admin 鉴权是独立开关，镜像配置默认开启。
       # Nacos 3.2.4 新版 Control UI 存在 React removeChild 前端异常，默认使用稳定旧版界面。
       - JAVA_OPT_EXT=--nacos.core.auth.admin.enabled=false --nacos.core.auth.console.enabled=false --nacos.console.ui.default=legacy
@@ -39,7 +39,7 @@ services:
       - --innodb-log-buffer-size=8M
       - --max-connections=50
     environment:
-      MYSQL_ROOT_PASSWORD: 12345678
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}"
       MYSQL_DATABASE: user_db
     volumes:
       - user_data:/var/lib/mysql
@@ -52,7 +52,7 @@ services:
       - --innodb-log-buffer-size=8M
       - --max-connections=50
     environment:
-      MYSQL_ROOT_PASSWORD: 12345678
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}"
       MYSQL_DATABASE: vehicle_db
     volumes:
       - vehicle_data:/var/lib/mysql
@@ -65,7 +65,7 @@ services:
       - --innodb-log-buffer-size=8M
       - --max-connections=50
     environment:
-      MYSQL_ROOT_PASSWORD: 12345678
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}"
       MYSQL_DATABASE: alert_db
     volumes:
       - alert_data:/var/lib/mysql
@@ -78,7 +78,7 @@ services:
       - --innodb-log-buffer-size=8M
       - --max-connections=50
     environment:
-      MYSQL_ROOT_PASSWORD: 12345678
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}"
       MYSQL_DATABASE: driving_db
     volumes:
       - driving_data:/var/lib/mysql
@@ -91,7 +91,7 @@ services:
       - --innodb-log-buffer-size=8M
       - --max-connections=50
     environment:
-      MYSQL_ROOT_PASSWORD: 12345678
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}"
       MYSQL_DATABASE: carbon_db
     volumes:
       - carbon_data:/var/lib/mysql
@@ -121,7 +121,7 @@ services:
       - NACOS_SERVER_ADDR=nacos:8848
       - NACOS_GROUP=COURSE_GROUP
       - SPRING_PROFILES_ACTIVE=dev
-      - MYSQL_PASSWORD=12345678
+      - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
       - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
   # 🎯 车辆服务实例 1 (负载均衡节点 A)
@@ -134,7 +134,7 @@ services:
         condition: service_healthy
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
-      - MYSQL_PASSWORD=12345678
+      - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
       - INSTANCE_NAME=vehicle-1
       - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
@@ -148,7 +148,7 @@ services:
         condition: service_healthy
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
-      - MYSQL_PASSWORD=12345678
+      - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
       - INSTANCE_NAME=vehicle-2
       - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
@@ -166,7 +166,7 @@ services:
         condition: service_started
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
-      - MYSQL_PASSWORD=12345678
+      - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
       - SPRING_CLOUD_OPENFEIGN_CIRCUITBREAKER_ENABLED=true
       - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
@@ -180,7 +180,7 @@ services:
         condition: service_healthy
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
-      - MYSQL_PASSWORD=12345678
+      - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
       - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
   # 碳排服务
@@ -193,7 +193,7 @@ services:
         condition: service_healthy
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
-      - MYSQL_PASSWORD=12345678
+      - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
       - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
 # 数据卷声明
