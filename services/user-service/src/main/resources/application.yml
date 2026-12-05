@@ -3,6 +3,11 @@ server:
 spring:
   application:
     name: user-service
+  rabbitmq:
+    host: rabbitmq  # Docker 内部网络名字
+    port: 5672
+    username: guest
+    password: guest
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   config:

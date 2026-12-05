@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: alert-service
+  rabbitmq:
+    host: rabbitmq  # Docker 内部网络名字
+    port: 5672
+    username: guest
+    password: guest
   datasource:
     # 1. 连自己的数据库：mysql-alert 的 alert_db
     url: jdbc:mysql://mysql-alert:3306/alert_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true

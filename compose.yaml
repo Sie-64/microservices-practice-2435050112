@@ -30,6 +30,17 @@ services:
       retries: 30
       start_period: 30s
 
+  # ================= RabbitMQ 消息队列 =================
+  rabbitmq:
+    image: rabbitmq:4.3.6-management
+    container_name: rabbitmq
+    ports:
+      - "5672:5672"   # 程序发消息的端口
+      - "15672:15672" # 网页控制台端口
+    environment:
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
+
   # ================= 5个数据库 =================
   mysql-user:
     image: mysql:8.4.11
@@ -117,6 +128,8 @@ services:
         condition: service_started
       nacos:
         condition: service_healthy
+      rabbitmq:
+        condition: service_started
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
       - NACOS_GROUP=COURSE_GROUP
@@ -155,6 +168,8 @@ services:
   # 告警服务 (调用方)
   alert-service:
     build: ./services/alert-service
+    ports:
+      - "8083:8083"
     depends_on:
       mysql-alert:
         condition: service_started
@@ -163,6 +178,8 @@ services:
       vehicle-service-1:
         condition: service_started
       vehicle-service-2:
+        condition: service_started
+      rabbitmq:
         condition: service_started
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
@@ -199,6 +216,7 @@ services:
 # 数据卷声明
 volumes:
   nacos_data:
+  rabbitmq_data:
   user_data:
   vehicle_data:
   alert_data:
