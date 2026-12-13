@@ -140,6 +140,8 @@ services:
   # 🎯 车辆服务实例 1 (负载均衡节点 A)
   vehicle-service-1:
     build: ./services/vehicle-service
+    ports:
+      - "8082:8082"
     depends_on:
       mysql-vehicle:
         condition: service_started
@@ -154,6 +156,8 @@ services:
   # 🎯 车辆服务实例 2 (负载均衡节点 B)
   vehicle-service-2:
     build: ./services/vehicle-service
+    ports:
+      - "8086:8082"
     depends_on:
       mysql-vehicle:
         condition: service_started
