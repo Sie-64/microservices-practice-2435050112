@@ -1,53 +1,72 @@
 package com.zjgsu.zxy.alertservice.service;
 
-import com.zjgsu.zxy.alertservice.client.VehicleClient;
-import com.zjgsu.zxy.alertservice.config.RabbitConfig;
+import com.zjgsu.zxy.alertservice.dto.AlertRequest;
 import com.zjgsu.zxy.alertservice.entity.Alert;
 import com.zjgsu.zxy.alertservice.repository.AlertRepository;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import com.zjgsu.zxy.common.*;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class AlertService {
-    private final AlertRepository alertRepository;
-    private final VehicleClient vehicleClient; // 注入 Feign 客户端
-    private final RabbitTemplate rabbitTemplate;
+    private final AlertRepository alerts;
+    private final VehicleClient vehicles;
+    private final ApplicationEventPublisher events;
 
-    public AlertService(AlertRepository alertRepository, VehicleClient vehicleClient, RabbitTemplate rabbitTemplate) {
-        this.alertRepository = alertRepository;
-        this.vehicleClient = vehicleClient;
-        this.rabbitTemplate = rabbitTemplate;
+    public AlertService(AlertRepository alerts, VehicleClient vehicles, ApplicationEventPublisher events) {
+        this.alerts = alerts;
+        this.vehicles = vehicles;
+        this.events = events;
     }
 
-    public Alert createAlert(Alert alert) {
-        // 1. 本地业务规则校验
-        if (alert.getLevel() == null || alert.getLevel() < 1 || alert.getLevel() > 3) {
-            throw new IllegalArgumentException("告警等级不合法，必须在 1-3 之间");
-        }
-
-        // 2. 核心改造：像调用本地方法一样调用远程服务
-        try {
-            vehicleClient.getVehicleById(alert.getVehicleId());
-        } catch (Exception e) {
-            // 捕获抛出的降级异常
-            throw new IllegalArgumentException(e.getMessage());
-        }
-
-        // 3. 校验通过，保存数据
-        alert.setStatus("pending");
-        Alert savedAlert = alertRepository.save(alert);
-
-        // 🎯 核心：发送 MQ 消息
-        String message = "车辆ID:" + alert.getVehicleId() + " 触发了告警类型:" + alert.getAlertType();
-        rabbitTemplate.convertAndSend(RabbitConfig.EXCHANGE_NAME, RabbitConfig.ROUTING_KEY, message);
-        System.out.println(" [x] 生产者发送消息成功: " + message);
-
-        return savedAlert;
+    @Transactional
+    public Alert createAlert(AlertRequest request) {
+        if (request.getVehicleId() == null || request.getAlertType() == null || request.getAlertType().isBlank()
+                || request.getAlertType().length() > 64 || request.getLevel() == null
+                || request.getLevel() < 1 || request.getLevel() > 3)
+            throw new IllegalArgumentException("请检查车辆、告警类型和等级 (1-3)");
+        var vehicle = vehicles.get(request.getVehicleId()).data();
+        return save(new Messaging.Violation(java.util.UUID.randomUUID().toString(), vehicle.id(),
+                vehicle.ownerId(), request.getAlertType(), request.getLevel()));
     }
 
-    public List<Alert> getAlertsByVehicle(Long vehicleId) {
-        return alertRepository.findByVehicleId(vehicleId);
+    @RabbitListener(queues = Messaging.VIOLATIONS)
+    @Transactional
+    public void onViolation(Messaging.Violation event) {
+        if (!alerts.existsByEventId(event.eventId())) save(event);
+    }
+
+    private Alert save(Messaging.Violation event) {
+        Alert a = new Alert();
+        a.setEventId(event.eventId());
+        a.setVehicleId(event.vehicleId());
+        a.setAlertType(event.type());
+        a.setLevel(event.level());
+        a.setStatus("PENDING");
+        Alert saved = alerts.save(a);
+        if (event.ownerId() != null)
+            events.publishEvent(new Messaging.Created(saved.getId(), event.vehicleId(), event.ownerId(), event.type()));
+        return saved;
+    }
+
+    public java.util.List<Alert> list(Long vehicleId) {
+        vehicles.get(vehicleId);
+        return alerts.findByVehicleId(vehicleId);
+    }
+
+    @Transactional
+    public Alert transition(Long id, String next) {
+        Alert alert = alerts.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "告警不存在"));
+        vehicles.get(alert.getVehicleId());
+        if (("PENDING".equalsIgnoreCase(alert.getStatus()) && "ACKNOWLEDGED".equals(next))
+                || ("ACKNOWLEDGED".equals(alert.getStatus()) && "RESOLVED".equals(next))) {
+            alert.setStatus(next);
+            return alert;
+        }
+        throw new ResponseStatusException(CONFLICT, "不允许的告警状态变更");
     }
 }

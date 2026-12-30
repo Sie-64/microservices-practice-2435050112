@@ -1,41 +1,25 @@
 package com.zjgsu.zxy.alertservice.controller;
 
 import com.zjgsu.zxy.alertservice.dto.AlertRequest;
-import com.zjgsu.zxy.alertservice.entity.Alert;
-import com.zjgsu.zxy.alertservice.exception.ServiceUnavailableException;
 import com.zjgsu.zxy.alertservice.service.AlertService;
-import org.springframework.http.ResponseEntity;
+import com.zjgsu.zxy.common.Api;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/alerts")
 public class AlertController {
-    private final AlertService alertService;
-
-    public AlertController(AlertService alertService) {
-        this.alertService = alertService;
-    }
+    public record Change(String status) {}
+    private final AlertService service;
+    public AlertController(AlertService service) { this.service = service; }
 
     @PostMapping
-    public ResponseEntity<?> createAlert(@RequestBody AlertRequest req) {
-        try {
-            Alert a = new Alert();
-            a.setVehicleId(req.getVehicleId());
-            a.setAlertType(req.getAlertType());
-            a.setLevel(req.getLevel());
-            return ResponseEntity.ok(alertService.createAlert(a));
-        } catch (IllegalArgumentException e) {
-            // 校验失败返回 400
-            return ResponseEntity.badRequest().body(e.getMessage());
-        } catch (ServiceUnavailableException e) {
-            return ResponseEntity.status(503).body(e.getMessage());
-        }
-    }
+    public Api<?> create(@RequestBody AlertRequest input) { return Api.ok(service.createAlert(input)); }
 
     @GetMapping("/vehicle/{vehicleId}")
-    public ResponseEntity<List<Alert>> getAlertsByVehicle(@PathVariable Long vehicleId) {
-        return ResponseEntity.ok(alertService.getAlertsByVehicle(vehicleId));
+    public Api<?> list(@PathVariable Long vehicleId) { return Api.ok(service.list(vehicleId)); }
+
+    @PatchMapping("/{id}")
+    public Api<?> change(@PathVariable Long id, @RequestBody Change input) {
+        return Api.ok(service.transition(id, input.status()));
     }
 }

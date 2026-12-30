@@ -1,43 +1,25 @@
 package com.zjgsu.zxy.alertservice.service;
 
-import com.zjgsu.zxy.alertservice.client.VehicleClient;
-import com.zjgsu.zxy.alertservice.entity.Alert;
+import com.zjgsu.zxy.alertservice.dto.AlertRequest;
 import com.zjgsu.zxy.alertservice.repository.AlertRepository;
+import com.zjgsu.zxy.common.VehicleClient;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
-
+import org.springframework.web.server.ResponseStatusException;
+import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
-@SpringBootTest
 class AlertServiceTest {
-
-    @Autowired
-    private AlertService alertService;
-
-    @MockBean
-    private AlertRepository alertRepository;
-
-    // 🎯 模拟 Feign 客户端
-    @MockBean
-    private VehicleClient vehicleClient;
-
     @Test
-    void testCreateAlert_DependencyUnavailable_ShouldThrowException() {
-        // 模拟车辆服务不可用，Feign 调用时抛出异常（相当于触发了 Fallback）
-        when(vehicleClient.getVehicleById(any())).thenThrow(new RuntimeException("车辆服务不可用，已触发降级：无法校验车辆信息"));
-
-        Alert alert = new Alert();
-        alert.setVehicleId(1L);
-        alert.setAlertType("碰撞");
-        alert.setLevel(1);
-
-        // 验证是否抛出了业务异常，证明阻断生效，没有乱写数据库
-        assertThrows(IllegalArgumentException.class, () -> {
-            alertService.createAlert(alert);
-        });
+    void unavailableVehicleServicePreventsWrite() {
+        var vehicles = mock(VehicleClient.class);
+        var alerts = mock(AlertRepository.class);
+        var service = new AlertService(alerts, vehicles, event -> {});
+        when(vehicles.get(1L)).thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE));
+        var request = new AlertRequest();
+        request.setVehicleId(1L);
+        request.setAlertType("碰撞");
+        request.setLevel(1);
+        assertThrows(ResponseStatusException.class, () -> service.createAlert(request));
+        verifyNoInteractions(alerts);
     }
 }

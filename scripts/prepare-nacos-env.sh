@@ -56,6 +56,7 @@ ensure(
     secrets.token_urlsafe(24),
     {"change_me", "your_secure_password_here", "your_mysql_root_password_here"},
 )
+ensure("JWT_SECRET", secrets.token_hex(32))
 ensure("MYSQL_NACOS_USER", "nacos")
 ensure(
     "MYSQL_NACOS_PASSWORD",

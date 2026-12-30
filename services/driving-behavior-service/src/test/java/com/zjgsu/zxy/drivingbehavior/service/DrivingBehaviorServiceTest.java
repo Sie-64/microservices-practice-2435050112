@@ -3,21 +3,18 @@ package com.zjgsu.zxy.drivingbehavior.service;
 import com.zjgsu.zxy.drivingbehavior.dto.DrivingEventRequest;
 import com.zjgsu.zxy.drivingbehavior.dto.DrivingReportResponse;
 import com.zjgsu.zxy.drivingbehavior.entity.DrivingEvent;
-import com.zjgsu.zxy.drivingbehavior.exception.ServiceUnavailableException;
 import com.zjgsu.zxy.drivingbehavior.repository.DrivingEventRepository;
+import com.zjgsu.zxy.common.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.http.HttpStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.cloud.client.ServiceInstance;
-import org.springframework.cloud.client.discovery.DiscoveryClient;
-import org.springframework.http.MediaType;
-import org.springframework.test.web.client.MockRestServiceServer;
-import org.springframework.web.client.RestTemplate;
 
 import java.math.BigDecimal;
-import java.net.URI;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -25,8 +22,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 @ExtendWith(MockitoExtension.class)
 class DrivingBehaviorServiceTest {
@@ -34,36 +29,25 @@ class DrivingBehaviorServiceTest {
     @Mock
     private DrivingEventRepository repository;
 
-    @Mock
-    private DiscoveryClient discoveryClient;
-
-    @Mock
-    private ServiceInstance serviceInstance;
-
-    private RestTemplate restTemplate;
-    private MockRestServiceServer server;
+    @Mock private VehicleClient vehicles;
+    @Mock private ApplicationEventPublisher events;
     private DrivingBehaviorService service;
 
     @BeforeEach
     void setUp() {
-        restTemplate = new RestTemplate();
-        server = MockRestServiceServer.bindTo(restTemplate).build();
-        service = new DrivingBehaviorService(repository, restTemplate, discoveryClient);
+        service = new DrivingBehaviorService(repository, vehicles, events);
     }
 
     @Test
     void createsEventAfterVehicleDiscovery() {
-        when(discoveryClient.getInstances("vehicle-service"))
-                .thenReturn(List.of(serviceInstance));
-        when(serviceInstance.getUri()).thenReturn(URI.create("http://vehicle-service:8082"));
+        when(vehicles.get(1L)).thenReturn(Api.ok(new VehicleClient.Access(1L, 2L)));
         when(repository.save(any(DrivingEvent.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-        server.expect(requestTo("http://vehicle-service:8082/api/vehicles/1"))
-                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+
 
         DrivingEvent event = service.createEvent(request());
 
-        server.verify();
+
         assertThat(event.getVehicleId()).isEqualTo(1L);
         assertThat(event.getDistanceKm()).isEqualByComparingTo("12.5");
         assertThat(event.getFuelLiters()).isEqualByComparingTo("1.2");
@@ -72,10 +56,10 @@ class DrivingBehaviorServiceTest {
 
     @Test
     void returnsServiceUnavailableWhenNoVehicleInstanceExists() {
-        when(discoveryClient.getInstances("vehicle-service")).thenReturn(List.of());
-
+        when(vehicles.get(1L))
+                .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "vehicle-service"));
         assertThatThrownBy(() -> service.createEvent(request()))
-                .isInstanceOf(ServiceUnavailableException.class)
+                .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("vehicle-service");
     }
 
@@ -83,7 +67,7 @@ class DrivingBehaviorServiceTest {
     void calculatesMonthlyDrivingReport() {
         DrivingEvent first = event("10.0", "1.0", "0", 2, 1, "130");
         DrivingEvent second = event("5.0", "0.5", "0", 1, 1, "90");
-        when(repository.findByVehicleIdAndOccurredAtBetween(
+        when(repository.findByVehicleIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(
                 any(), any(), any())).thenReturn(List.of(first, second));
 
         DrivingReportResponse report = service.buildMonthlyReport(1L, "2026-11");

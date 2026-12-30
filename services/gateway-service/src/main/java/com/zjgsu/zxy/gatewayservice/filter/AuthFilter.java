@@ -17,18 +17,19 @@ import java.security.Key;
 
 @Component
 public class AuthFilter implements GlobalFilter, Ordered {
-    // 必须与 user-service 的 JwtUtil 使用完全相同的密钥。
-    private static final Key SECRET_KEY = Keys.hmacShaKeyFor(
-            "my-very-secret-key-which-needs-to-be-long-enough-12345"
-                    .getBytes(StandardCharsets.UTF_8)
-    );
+    private final Key key;
+
+    public AuthFilter(@org.springframework.beans.factory.annotation.Value("${JWT_SECRET}") String secret) {
+        key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+    }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
 
         // 放行健康检查和登录接口。
-        if (path.startsWith("/actuator/health") || path.equals("/api/users/login")) {
+        if (org.springframework.http.HttpMethod.POST.equals(exchange.getRequest().getMethod()) &&
+                (path.equals("/api/users/login") || path.equals("/api/users/register"))) {
             return chain.filter(exchange);
         }
 
@@ -40,13 +41,14 @@ public class AuthFilter implements GlobalFilter, Ordered {
         try {
             String rawToken = token.substring(7).trim();
             Claims claims = Jwts.parserBuilder()
-                    .setSigningKey(SECRET_KEY)
+                    .setSigningKey(key)
                     .build()
                     .parseClaimsJws(rawToken)
                     .getBody();
             String role = claims.get("role", String.class);
 
-            if (role == null || role.isBlank()) {
+            Number uid = claims.get("uid", Number.class);
+            if (uid == null || uid.longValue() <= 0 || role == null || role.isBlank()) {
                 return unauthorized(exchange, "Token 中缺少角色");
             }
 
@@ -58,7 +60,10 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
             // 覆盖客户端可能伪造的角色请求头，再向后端透传可信角色。
             ServerHttpRequest request = exchange.getRequest().mutate()
-                    .headers(headers -> headers.set("X-User-Role", role))
+                    .headers(headers -> {
+                        headers.set("X-User-Role", role);
+                        headers.set("X-User-Id", uid.toString());
+                    })
                     .build();
             return chain.filter(exchange.mutate().request(request).build());
         } catch (Exception exception) {
@@ -67,9 +72,12 @@ public class AuthFilter implements GlobalFilter, Ordered {
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
-        System.out.println(">>> 网关拦截：" + message);
-        exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-        return exchange.getResponse().setComplete();
+        var response = exchange.getResponse();
+        response.setStatusCode(HttpStatus.UNAUTHORIZED);
+        response.getHeaders().setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        byte[] body = ("{\"code\":\"UNAUTHORIZED\",\"message\":\"" + message + "\",\"data\":null}")
+                .getBytes(StandardCharsets.UTF_8);
+        return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
     }
 
     @Override

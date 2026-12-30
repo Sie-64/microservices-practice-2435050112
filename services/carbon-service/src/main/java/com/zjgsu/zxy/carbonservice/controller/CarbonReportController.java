@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import com.zjgsu.zxy.common.Api;
 
 @RestController
 @RequestMapping("/api/carbon/reports")
@@ -26,21 +27,21 @@ public class CarbonReportController {
     }
 
     @PostMapping
-    public ResponseEntity<CarbonReportResponse> create(
+    public ResponseEntity<Api<CarbonReportResponse>> create(
             @RequestBody CarbonReportRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.generateReport(request));
+                .body(Api.ok(service.generateReport(request)));
     }
 
     @GetMapping("/vehicle/{vehicleId}")
-    public List<CarbonReportResponse> getReports(@PathVariable Long vehicleId) {
-        return service.getReports(vehicleId);
+    public Api<List<CarbonReportResponse>> getReports(@PathVariable Long vehicleId) {
+        return Api.ok(service.getReports(vehicleId));
     }
 
     @GetMapping("/vehicle/{vehicleId}/monthly")
-    public CarbonReportResponse getReport(
+    public Api<CarbonReportResponse> getReport(
             @PathVariable Long vehicleId,
             @RequestParam String month) {
-        return service.getReport(vehicleId, month);
+        return Api.ok(service.getReport(vehicleId, month));
     }
 }

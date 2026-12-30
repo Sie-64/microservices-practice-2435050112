@@ -23,6 +23,8 @@
     </properties>
 
     <modules>
+        <module>common</module>
+        <module>services/gateway-service</module>
         <module>services/user-service</module>
         <module>services/vehicle-service</module>
         <module>services/alert-service</module>
@@ -32,6 +34,13 @@
 
     <dependencyManagement>
         <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>2023.0.1</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
             <dependency>
                 <groupId>com.alibaba.cloud</groupId>
                 <artifactId>spring-cloud-alibaba-dependencies</artifactId>

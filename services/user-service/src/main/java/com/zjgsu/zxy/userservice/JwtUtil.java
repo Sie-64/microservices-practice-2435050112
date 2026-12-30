@@ -1,38 +1,24 @@
 package com.zjgsu.zxy.userservice;
 
-import io.jsonwebtoken.Jwts;
+import com.zjgsu.zxy.userservice.entity.Account;
+import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.stereotype.Component;
-
-import java.nio.charset.StandardCharsets;
-import java.security.Key;
 import java.util.Date;
 
 @Component
-@RefreshScope
+@org.springframework.cloud.context.config.annotation.RefreshScope
 public class JwtUtil {
-    // 演示环境使用固定密钥，生产环境应改为配置中心管理。
-    private static final String SECRET =
-            "my-very-secret-key-which-needs-to-be-long-enough-12345";
-    private static final Key SECRET_KEY =
-            Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+    @Value("${JWT_SECRET}") private String secret;
+    @Value("${app.jwt.expire-time:86400000}") private long lifetime;
 
-    @Value("${app.jwt.expire-time:86400000}")
-    private long expirationTime;
-
-    public String generateToken(String username, String role) {
-        return Jwts.builder()
-                .setSubject(username)
-                .claim("role", role)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + expirationTime))
-                .signWith(SECRET_KEY)
+    public String issue(Account account) {
+        var now = new Date();
+        return Jwts.builder().setSubject(account.username())
+                .claim("uid", account.id()).claim("role", account.role())
+                .setIssuedAt(now).setExpiration(new Date(now.getTime() + lifetime))
+                .signWith(Keys.hmacShaKeyFor(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
                 .compact();
-    }
-
-    public static Key getSecretKey() {
-        return SECRET_KEY;
     }
 }

@@ -10,6 +10,6 @@ public interface DrivingEventRepository extends JpaRepository<DrivingEvent, Long
 
     List<DrivingEvent> findByVehicleIdOrderByOccurredAtDesc(Long vehicleId);
 
-    List<DrivingEvent> findByVehicleIdAndOccurredAtBetween(
+    List<DrivingEvent> findByVehicleIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(
             Long vehicleId, LocalDateTime start, LocalDateTime end);
 }

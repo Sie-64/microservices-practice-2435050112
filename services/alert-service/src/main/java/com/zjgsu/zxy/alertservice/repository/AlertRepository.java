@@ -8,5 +8,6 @@ import java.util.List;
 
 @Repository
 public interface AlertRepository extends JpaRepository<Alert, Long> {
+    boolean existsByEventId(String eventId);
     List<Alert> findByVehicleId(Long vehicleId);
 }

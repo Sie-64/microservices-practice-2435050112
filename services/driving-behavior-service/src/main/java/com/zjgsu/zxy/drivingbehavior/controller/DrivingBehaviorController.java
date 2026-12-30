@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.YearMonth;
 import java.util.List;
+import com.zjgsu.zxy.common.Api;
 
 @RestController
 @RequestMapping("/api")
@@ -28,22 +29,22 @@ public class DrivingBehaviorController {
     }
 
     @PostMapping("/driving-events")
-    public ResponseEntity<DrivingEvent> createEvent(
+    public ResponseEntity<Api<DrivingEvent>> createEvent(
             @RequestBody DrivingEventRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.createEvent(request));
+                .body(Api.ok(service.createEvent(request)));
     }
 
     @GetMapping("/driving-events/vehicle/{vehicleId}")
-    public List<DrivingEvent> getEvents(@PathVariable Long vehicleId) {
-        return service.getEvents(vehicleId);
+    public Api<List<DrivingEvent>> getEvents(@PathVariable Long vehicleId) {
+        return Api.ok(service.getEvents(vehicleId));
     }
 
     @GetMapping("/driving-reports/vehicle/{vehicleId}/monthly")
-    public DrivingReportResponse getMonthlyReport(
+    public Api<DrivingReportResponse> getMonthlyReport(
             @PathVariable Long vehicleId,
             @RequestParam(required = false) String month) {
         String reportMonth = month == null ? YearMonth.now().toString() : month;
-        return service.buildMonthlyReport(vehicleId, reportMonth);
+        return Api.ok(service.buildMonthlyReport(vehicleId, reportMonth));
     }
 }

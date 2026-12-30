@@ -82,13 +82,15 @@ select_gateway
 CONFIG_URL="${GATEWAY_URL}/api/users/config"
 echo "网关地址：${GATEWAY_URL}"
 
+CREDENTIALS=$(python3 -c 'import json,secrets; print(json.dumps(dict(username="config_"+secrets.token_hex(6),password=secrets.token_hex(12))))')
+curl -fsS -H 'Content-Type: application/json' -d "$CREDENTIALS" "$GATEWAY_URL/api/users/register" >/dev/null
 LOGIN_RESPONSE="$(
     curl -fsS -X POST "${GATEWAY_URL}/api/users/login" \
         -H "Content-Type: application/json" \
-        -d '{"username":"user","password":"123456"}'
+        -d "$CREDENTIALS"
 )"
 TOKEN="$(
-    python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])' \
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["data"]["token"])' \
         <<<"${LOGIN_RESPONSE}"
 )"
 

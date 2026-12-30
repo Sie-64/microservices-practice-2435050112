@@ -10,7 +10,13 @@ public class Vehicle {
     private String plateNumber;
     private String brand;
 
-    // Getters and Setters 省略，请自行生成
+    private Long ownerId;
+    private Boolean archived;
+
+    public Long getOwnerId() { return ownerId; }
+    public void setOwnerId(Long ownerId) { this.ownerId = ownerId; }
+    public boolean isArchived() { return Boolean.TRUE.equals(archived); }
+    public void archive() { archived = true; }
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getPlateNumber() { return plateNumber; }

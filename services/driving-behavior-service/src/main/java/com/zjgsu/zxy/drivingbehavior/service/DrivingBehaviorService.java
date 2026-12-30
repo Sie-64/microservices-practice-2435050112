@@ -4,15 +4,10 @@ import com.zjgsu.zxy.drivingbehavior.dto.DrivingEventRequest;
 import com.zjgsu.zxy.drivingbehavior.dto.DrivingReportResponse;
 import com.zjgsu.zxy.drivingbehavior.entity.DrivingEvent;
 import com.zjgsu.zxy.drivingbehavior.exception.ResourceNotFoundException;
-import com.zjgsu.zxy.drivingbehavior.exception.ServiceUnavailableException;
 import com.zjgsu.zxy.drivingbehavior.repository.DrivingEventRepository;
-import org.springframework.cloud.client.ServiceInstance;
-import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
+import com.zjgsu.zxy.common.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
@@ -23,24 +18,26 @@ import java.util.List;
 @Service
 public class DrivingBehaviorService {
 
-    private static final BigDecimal HIGH_SPEED_THRESHOLD = new BigDecimal("120");
+    @org.springframework.beans.factory.annotation.Value("${driving.speed-kph:120}")
+    private BigDecimal speedThreshold = new BigDecimal("120");
 
     private final DrivingEventRepository repository;
-    private final RestTemplate restTemplate;
-    private final DiscoveryClient discoveryClient;
+    private final VehicleClient vehicles;
+    private final org.springframework.context.ApplicationEventPublisher events;
+    @org.springframework.beans.factory.annotation.Value("${driving.harsh-count:3}")
+    private int harshCount = 3;
 
-    public DrivingBehaviorService(
-            DrivingEventRepository repository,
-            RestTemplate restTemplate,
-            DiscoveryClient discoveryClient) {
+    public DrivingBehaviorService(DrivingEventRepository repository, VehicleClient vehicles,
+                                  org.springframework.context.ApplicationEventPublisher events) {
         this.repository = repository;
-        this.restTemplate = restTemplate;
-        this.discoveryClient = discoveryClient;
+        this.vehicles = vehicles;
+        this.events = events;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public DrivingEvent createEvent(DrivingEventRequest request) {
         validateRequest(request);
-        verifyVehicleExists(request.getVehicleId());
+        Long owner = vehicles.get(request.getVehicleId()).data().ownerId();
 
         DrivingEvent event = new DrivingEvent();
         event.setVehicleId(request.getVehicleId());
@@ -52,21 +49,35 @@ public class DrivingBehaviorService {
         event.setHarshBrakingCount(zeroIfNull(request.getHarshBrakingCount()));
         event.setMaxSpeedKph(zeroIfNull(request.getMaxSpeedKph()));
         event.setCreatedAt(LocalDateTime.now());
-        return repository.save(event);
+        DrivingEvent saved = repository.save(event);
+        if (event.getMaxSpeedKph().compareTo(speedThreshold) > 0)
+            violation(saved, owner, "HIGH_SPEED", 3);
+        if (event.getHarshBrakingCount() >= harshCount)
+            violation(saved, owner, "HARSH_BRAKING", 2);
+        if (event.getHarshAccelerationCount() >= harshCount)
+            violation(saved, owner, "HARSH_ACCELERATION", 2);
+        return saved;
+    }
+
+    private void violation(DrivingEvent event, Long owner, String type, int level) {
+        events.publishEvent(new Messaging.Violation(event.getId() + ":" + type,
+                event.getVehicleId(), owner, type, level));
     }
 
     public List<DrivingEvent> getEvents(Long vehicleId) {
         validateVehicleId(vehicleId);
+        vehicles.get(vehicleId);
         return repository.findByVehicleIdOrderByOccurredAtDesc(vehicleId);
     }
 
     public DrivingReportResponse buildMonthlyReport(Long vehicleId, String month) {
         validateVehicleId(vehicleId);
+        vehicles.get(vehicleId);
         YearMonth yearMonth = parseMonth(month);
         LocalDateTime start = yearMonth.atDay(1).atStartOfDay();
         LocalDateTime end = start.plusMonths(1);
         List<DrivingEvent> events =
-                repository.findByVehicleIdAndOccurredAtBetween(vehicleId, start, end);
+                repository.findByVehicleIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(vehicleId, start, end);
 
         if (events.isEmpty()) {
             throw new ResourceNotFoundException(
@@ -83,7 +94,7 @@ public class DrivingBehaviorService {
                 .mapToInt(event -> event.getHarshBrakingCount())
                 .sum();
         int highSpeedEvents = (int) events.stream()
-                .filter(event -> event.getMaxSpeedKph().compareTo(HIGH_SPEED_THRESHOLD) > 0)
+                .filter(event -> event.getMaxSpeedKph().compareTo(speedThreshold) > 0)
                 .count();
 
         int score = Math.max(
@@ -104,23 +115,6 @@ public class DrivingBehaviorService {
                 harshBraking,
                 highSpeedEvents,
                 score);
-    }
-
-    private void verifyVehicleExists(Long vehicleId) {
-        List<ServiceInstance> instances = discoveryClient.getInstances("vehicle-service");
-        if (instances == null || instances.isEmpty()) {
-            throw new ServiceUnavailableException("找不到 vehicle-service 实例");
-        }
-
-        String url = instances.get(0).getUri() + "/api/vehicles/" + vehicleId;
-        try {
-            restTemplate.getForObject(url, Object.class);
-        } catch (HttpClientErrorException.NotFound exception) {
-            throw new IllegalArgumentException("车辆ID " + vehicleId + " 不存在");
-        } catch (RestClientException exception) {
-            throw new ServiceUnavailableException(
-                    "vehicle-service 暂时不可用: " + exception.getMessage());
-        }
     }
 
     private void validateRequest(DrivingEventRequest request) {

@@ -13,6 +13,14 @@ spring:
     gateway:
       # 🎯 至少配置 3 条路由，全部基于服务名 (lb://)
       routes:
+        - id: driving
+          uri: lb://driving-behavior-service
+          predicates:
+            - Path=/api/driving-events/**,/api/driving-reports/**
+        - id: carbon
+          uri: lb://carbon-service
+          predicates:
+            - Path=/api/carbon/**
         - id: vehicle-route
           uri: lb://vehicle-service
           predicates:

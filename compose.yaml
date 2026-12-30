@@ -1,9 +1,16 @@
+name: smartdrive
+x-mysql-health: &mysql-health
+  test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_ROOT_PASSWORD}\" mysql --protocol=TCP -h 127.0.0.1 -uroot -D \"$${MYSQL_DATABASE}\" -e 'SELECT 1' >/dev/null"]
+  interval: 5s
+  timeout: 5s
+  retries: 40
+  start_period: 20s
+
 services:
   # ================= Nacos 注册中心 =================
   nacos:
     image: nacos/nacos-server:v3.2.4
     platform: linux/amd64
-    container_name: nacos-standalone
     environment:
       - MODE=standalone
       # Nacos 3.x 的启动脚本即使关闭鉴权，也要求 token 存在。
@@ -14,35 +21,38 @@ services:
       # Nacos 3 的 Console/Admin 鉴权是独立开关，镜像配置默认开启。
       # Nacos 3.2.4 新版 Control UI 存在 React removeChild 前端异常，默认使用稳定旧版界面。
       - JAVA_OPT_EXT=--nacos.core.auth.admin.enabled=false --nacos.core.auth.console.enabled=false --nacos.console.ui.default=legacy
-      - JVM_XMS=256m
+      - JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -XX:ReservedCodeCacheSize=48m
+      - JVM_XMS=128m
       - JVM_XMX=256m
-      - JVM_XMN=128m
+      - JVM_XMN=64m
     ports:
-      - "18080:8080"
-      - "8848:8848"
-      - "9848:9848"
+      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
     volumes:
       - nacos_data:/home/nacos/data
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8848/nacos/v1/ns/operator/metrics || exit 1"]
       interval: 5s
       timeout: 3s
-      retries: 30
+      retries: 75
       start_period: 30s
 
   # ================= RabbitMQ 消息队列 =================
   rabbitmq:
     image: rabbitmq:4.3.6-management
-    container_name: rabbitmq
     ports:
-      - "5672:5672"   # 程序发消息的端口
-      - "15672:15672" # 网页控制台端口
+      - "127.0.0.1:25672:15672" # 网页控制台端口
     environment:
       - RABBITMQ_DEFAULT_USER=guest
       - RABBITMQ_DEFAULT_PASS=guest
+    hostname: rabbitmq
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
 
   # ================= 5个数据库 =================
   mysql-user:
+    healthcheck: *mysql-health
     image: mysql:8.4.11
     command:
       - --performance-schema=OFF
@@ -56,6 +66,7 @@ services:
       - user_data:/var/lib/mysql
 
   mysql-vehicle:
+    healthcheck: *mysql-health
     image: mysql:8.4.11
     command:
       - --performance-schema=OFF
@@ -69,6 +80,7 @@ services:
       - vehicle_data:/var/lib/mysql
 
   mysql-alert:
+    healthcheck: *mysql-health
     image: mysql:8.4.11
     command:
       - --performance-schema=OFF
@@ -82,6 +94,7 @@ services:
       - alert_data:/var/lib/mysql
 
   mysql-driving:
+    healthcheck: *mysql-health
     image: mysql:8.4.11
     command:
       - --performance-schema=OFF
@@ -95,6 +108,7 @@ services:
       - driving_data:/var/lib/mysql
 
   mysql-carbon:
+    healthcheck: *mysql-health
     image: mysql:8.4.11
     command:
       - --performance-schema=OFF
@@ -112,71 +126,88 @@ services:
   # API 网关
   gateway-service:
     build: ./services/gateway-service
+    restart: on-failure:5
     ports:
-      - "8080:8080"  # 🎯 统一对外端口为 8080
+      - "127.0.0.1:8080:8080"  # 🎯 统一对外端口为 8080
     depends_on:
       - nacos
       - vehicle-service-1
     environment:
+      - JWT_SECRET=${JWT_SECRET:?use scripts/start.sh}
       - NACOS_SERVER_ADDR=nacos:8848
+      - JAVA_TOOL_OPTIONS=-Xms32m -Xmx112m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=3
 
   # 用户服务
   user-service:
     build: ./services/user-service
+    restart: on-failure:5
     depends_on:
       mysql-user:
-        condition: service_started
+        condition: service_healthy
       nacos:
         condition: service_healthy
       rabbitmq:
         condition: service_started
     environment:
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_ENABLED=true
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_MAX_ATTEMPTS=3
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_DEFAULT_REQUEUE_REJECTED=false
+      - JWT_SECRET=${JWT_SECRET:?use scripts/start.sh}
       - NACOS_SERVER_ADDR=nacos:8848
+      - JAVA_TOOL_OPTIONS=-Xms32m -Xmx112m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=3
       - NACOS_GROUP=COURSE_GROUP
       - SPRING_PROFILES_ACTIVE=dev
       - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
-      - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
   # 🎯 车辆服务实例 1 (负载均衡节点 A)
   vehicle-service-1:
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8082; printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3; grep -q 'HTTP/1.[01] 200' <&3"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
     build: ./services/vehicle-service
-    ports:
-      - "8082:8082"
+    restart: on-failure:5
     depends_on:
       mysql-vehicle:
-        condition: service_started
+        condition: service_healthy
       nacos:
         condition: service_healthy
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
+      - JAVA_TOOL_OPTIONS=-Xms32m -Xmx112m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=3
       - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
       - INSTANCE_NAME=vehicle-1
-      - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
   # 🎯 车辆服务实例 2 (负载均衡节点 B)
   vehicle-service-2:
     build: ./services/vehicle-service
-    ports:
-      - "8086:8082"
+    restart: on-failure:5
     depends_on:
+      vehicle-service-1:
+        condition: service_healthy
       mysql-vehicle:
-        condition: service_started
+        condition: service_healthy
       nacos:
         condition: service_healthy
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
+      - JAVA_TOOL_OPTIONS=-Xms32m -Xmx112m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=3
       - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
       - INSTANCE_NAME=vehicle-2
-      - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
   # 告警服务 (调用方)
   alert-service:
     build: ./services/alert-service
-    ports:
-      - "8083:8083"
+    restart: on-failure:5
     depends_on:
       mysql-alert:
-        condition: service_started
+        condition: service_healthy
       nacos:
         condition: service_healthy
       vehicle-service-1:
@@ -186,36 +217,49 @@ services:
       rabbitmq:
         condition: service_started
     environment:
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_ENABLED=true
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_MAX_ATTEMPTS=3
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_DEFAULT_REQUEUE_REJECTED=false
       - NACOS_SERVER_ADDR=nacos:8848
+      - JAVA_TOOL_OPTIONS=-Xms32m -Xmx112m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=3
       - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
-      - SPRING_CLOUD_OPENFEIGN_CIRCUITBREAKER_ENABLED=true
-      - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
+
 
   # 驾驶行为服务
   driving-behavior-service:
     build: ./services/driving-behavior-service
+    restart: on-failure:5
     depends_on:
       mysql-driving:
-        condition: service_started
+        condition: service_healthy
       nacos:
         condition: service_healthy
     environment:
+      - SPRING_RABBITMQ_HOST=rabbitmq
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_ENABLED=true
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_RETRY_MAX_ATTEMPTS=3
+      - SPRING_RABBITMQ_LISTENER_SIMPLE_DEFAULT_REQUEUE_REJECTED=false
       - NACOS_SERVER_ADDR=nacos:8848
+      - JAVA_TOOL_OPTIONS=-Xms32m -Xmx112m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=3
       - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
-      - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
   # 碳排服务
   carbon-service:
     build: ./services/carbon-service
+    restart: on-failure:5
     depends_on:
       mysql-carbon:
-        condition: service_started
+        condition: service_healthy
       nacos:
         condition: service_healthy
     environment:
       - NACOS_SERVER_ADDR=nacos:8848
+      - JAVA_TOOL_OPTIONS=-Xms32m -Xmx112m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=32m -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2
+      - SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=3
       - MYSQL_PASSWORD=${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env}
-      - JAVA_TOOL_OPTIONS=-Xms48m -Xmx128m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -Xss512k
 
 # 数据卷声明
 volumes:

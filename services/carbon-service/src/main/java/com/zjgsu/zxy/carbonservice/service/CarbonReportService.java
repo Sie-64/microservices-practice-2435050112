@@ -6,15 +6,11 @@ import com.zjgsu.zxy.carbonservice.dto.CarbonReportResponse;
 import com.zjgsu.zxy.carbonservice.dto.DrivingReportSnapshot;
 import com.zjgsu.zxy.carbonservice.entity.CarbonReport;
 import com.zjgsu.zxy.carbonservice.exception.ResourceNotFoundException;
-import com.zjgsu.zxy.carbonservice.exception.ServiceUnavailableException;
 import com.zjgsu.zxy.carbonservice.repository.CarbonReportRepository;
-import org.springframework.cloud.client.ServiceInstance;
-import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.RestClientException;
-import org.springframework.web.client.RestTemplate;
 
+import com.zjgsu.zxy.common.VehicleClient;
+import com.zjgsu.zxy.carbonservice.DrivingClient;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
@@ -26,18 +22,15 @@ import java.util.List;
 public class CarbonReportService {
 
     private final CarbonReportRepository repository;
-    private final RestTemplate restTemplate;
-    private final DiscoveryClient discoveryClient;
+    private final VehicleClient vehicles;
+    private final DrivingClient drivingClient;
     private final CarbonFactorProperties factors;
 
-    public CarbonReportService(
-            CarbonReportRepository repository,
-            RestTemplate restTemplate,
-            DiscoveryClient discoveryClient,
-            CarbonFactorProperties factors) {
+    public CarbonReportService(CarbonReportRepository repository, VehicleClient vehicles,
+                               DrivingClient drivingClient, CarbonFactorProperties factors) {
         this.repository = repository;
-        this.restTemplate = restTemplate;
-        this.discoveryClient = discoveryClient;
+        this.vehicles = vehicles;
+        this.drivingClient = drivingClient;
         this.factors = factors;
     }
 
@@ -47,7 +40,7 @@ public class CarbonReportService {
         }
         validateVehicleId(request.getVehicleId());
         String month = parseMonth(request.getMonth()).toString();
-        DrivingReportSnapshot driving = fetchDrivingReport(request.getVehicleId(), month);
+        DrivingReportSnapshot driving = drivingClient.monthly(request.getVehicleId(), month).data();
 
         BigDecimal co2Kg = driving.totalFuelLiters()
                 .multiply(factors.getGasolineKgPerLiter())
@@ -63,13 +56,15 @@ public class CarbonReportService {
         report.setFuelLiters(driving.totalFuelLiters());
         report.setEnergyKwh(driving.totalEnergyKwh());
         report.setCo2Kg(co2Kg);
-        report.setCalculatedAt(LocalDateTime.now());
+        // Match MySQL DATETIME(6) so the creation response survives a database round trip.
+        report.setCalculatedAt(LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
 
         return toResponse(repository.save(report));
     }
 
     public List<CarbonReportResponse> getReports(Long vehicleId) {
         validateVehicleId(vehicleId);
+        vehicles.get(vehicleId);
         return repository.findByVehicleIdOrderByMonthDesc(vehicleId)
                 .stream()
                 .map(this::toResponse)
@@ -78,38 +73,12 @@ public class CarbonReportService {
 
     public CarbonReportResponse getReport(Long vehicleId, String month) {
         validateVehicleId(vehicleId);
+        vehicles.get(vehicleId);
         String parsedMonth = parseMonth(month).toString();
         CarbonReport report = repository.findByVehicleIdAndMonth(vehicleId, parsedMonth)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "车辆 " + vehicleId + " 在 " + parsedMonth + " 没有碳排报告"));
         return toResponse(report);
-    }
-
-    private DrivingReportSnapshot fetchDrivingReport(Long vehicleId, String month) {
-        List<ServiceInstance> instances =
-                discoveryClient.getInstances("driving-behavior-service");
-        if (instances == null || instances.isEmpty()) {
-            throw new ServiceUnavailableException(
-                    "找不到 driving-behavior-service 实例");
-        }
-
-        String url = instances.get(0).getUri()
-                + "/api/driving-reports/vehicle/" + vehicleId
-                + "/monthly?month=" + month;
-        try {
-            DrivingReportSnapshot report =
-                    restTemplate.getForObject(url, DrivingReportSnapshot.class);
-            if (report == null) {
-                throw new ServiceUnavailableException("驾驶行为服务没有返回报告");
-            }
-            return report;
-        } catch (HttpClientErrorException.NotFound exception) {
-            throw new IllegalArgumentException(
-                    "车辆 " + vehicleId + " 在 " + month + " 没有驾驶数据");
-        } catch (RestClientException exception) {
-            throw new ServiceUnavailableException(
-                    "driving-behavior-service 暂时不可用: " + exception.getMessage());
-        }
     }
 
     private void validateVehicleId(Long vehicleId) {
