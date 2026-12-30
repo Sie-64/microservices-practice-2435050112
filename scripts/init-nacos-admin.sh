@@ -38,47 +38,16 @@ login() {
         -H "Content-Type: application/x-www-form-urlencoded" \
         --data-urlencode "username=${USERNAME}" \
         --data-urlencode "password=${PASSWORD}")" || return 1
-    python3 -c '
-import json
-import sys
-
-payload = json.loads(sys.argv[1])
-if not payload.get("accessToken"):
-    raise SystemExit("登录响应缺少 accessToken")
-' "${response}" >/dev/null 2>&1
+    jq -e '.accessToken | strings | length>0' <<<"$response" >/dev/null
 }
 
 update_env_credentials() {
-    python3 - "${ENV_FILE}" "${USERNAME}" "${PASSWORD}" <<'PY'
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-username = sys.argv[2]
-password = sys.argv[3]
-updates = {"NACOS_USERNAME": username, "NACOS_PASSWORD": password}
-lines = path.read_text(encoding="utf-8").splitlines()
-seen = set()
-result = []
-
-for line in lines:
-    if "=" in line and not line.lstrip().startswith("#"):
-        key = line.split("=", 1)[0].strip()
-        if key in updates:
-            value = updates[key].replace("'", "'\"'\"'")
-            result.append(f"{key}='{value}'")
-            seen.add(key)
-            continue
-    result.append(line)
-
-for key, value in updates.items():
-    if key not in seen:
-        value = value.replace("'", "'\"'\"'")
-        result.append(f"{key}='{value}'")
-
-path.write_text("\n".join(result).rstrip() + "\n", encoding="utf-8")
-path.chmod(0o600)
-PY
+    local tmp
+    tmp=$(mktemp "$ENV_FILE.tmp.XXXXXXXX")
+    awk '!/^NACOS_(USERNAME|PASSWORD)=/' "$ENV_FILE" > "$tmp"
+    printf "NACOS_USERNAME='%s'\nNACOS_PASSWORD='%s'\n" \
+        "$USERNAME" "$PASSWORD" >> "$tmp"
+    mv "$tmp" "$ENV_FILE"
 }
 
 wait_for_console
@@ -92,22 +61,9 @@ RESPONSE="$(curl -sS -X POST "${CONSOLE_URL}/v3/auth/user/admin" \
     -H "Content-Type: application/json" \
     -d '{}')"
 
-PARSED="$(python3 -c '
-import json
-import sys
-
-payload = json.loads(sys.argv[1])
-if payload.get("code") != 0:
-    raise SystemExit(payload.get("message", "管理员初始化失败"))
-data = payload.get("data") or {}
-if not data.get("username") or not data.get("password"):
-    raise SystemExit("初始化响应缺少管理员凭据")
-print(data["username"])
-print(data["password"])
-' "${RESPONSE}")"
-
-USERNAME="$(printf '%s\n' "${PARSED}" | sed -n '1p')"
-PASSWORD="$(printf '%s\n' "${PARSED}" | sed -n '2p')"
+USERNAME=$(jq -er 'select(.code==0) | .data.username | strings | select(length>0)' <<<"$RESPONSE")
+PASSWORD=$(jq -er 'select(.code==0) | .data.password | strings | select(length>0)' <<<"$RESPONSE")
+[[ "$USERNAME$PASSWORD" != *"'"* && "$USERNAME$PASSWORD" != *$'\n'* ]] || exit 1
 update_env_credentials
 
 if ! login; then

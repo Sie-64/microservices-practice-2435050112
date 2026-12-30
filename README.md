@@ -6,7 +6,7 @@
 
 ## 快速运行
 
-准备 JDK 21、Maven 3.9、Docker Compose v2、Bash、curl 和 Python 3.9 或更新版本。编译目标及容器运行时为 Java 17。建议 Docker 分配至少 6 GiB 内存。首次运行需要下载依赖和镜像，Apple Silicon 上的 Nacos 使用 amd64 模拟，可能需要数分钟。
+准备 JDK 21、Maven 3.9、Docker Compose v2、Bash、curl、OpenSSL 和 jq 1.6 或更新版本。编译目标及容器运行时为 Java 17。建议 Docker 分配至少 6 GiB 内存。首次运行需要下载依赖和镜像，Apple Silicon 上的 Nacos 使用 amd64 模拟，可能需要数分钟。
 
 在包含根 `pom.xml` 和 `compose.yaml` 的目录运行以下命令。
 
@@ -123,13 +123,13 @@ sequenceDiagram
 ```bash
 api=http://127.0.0.1:8080/api
 json='Content-Type: application/json'
-credentials=$(python3 -c 'import secrets,json;print(json.dumps(dict(username="demo_"+secrets.token_hex(5),password=secrets.token_hex(12))))')
+credentials=$(jq -nc --arg username "demo_$(openssl rand -hex 5)" --arg password "$(openssl rand -hex 12)" '{$username,$password}')
 curl -fsS -H "$json" -d "$credentials" "$api/users/register"
 token=$(curl -fsS -H "$json" -d "$credentials" "$api/users/login" |
-  python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["token"])')
+  jq -er '.data.token')
 auth="Authorization: Bearer $token"
 id=$(curl -fsS -H "$json" -H "$auth" -d '{"plateNumber":"浙A12345","brand":"Demo"}' "$api/vehicles" |
-  python3 -c 'import sys,json;print(json.load(sys.stdin)["data"]["id"])')
+  jq -er '.data.id')
 curl -fsS -H "$json" -H "$auth" -d "{
   \"vehicleId\":$id, \"occurredAt\":\"2026-11-15T12:00:00\",
   \"distanceKm\":100, \"fuelLiters\":10, \"energyKwh\":20, \"maxSpeedKph\":130
@@ -177,7 +177,7 @@ curl -fsS -H "$auth" "$api/users/notifications"
 | `bash scripts/scaling-test.sh` | 同一车辆由 vehicle-1 与 vehicle-2 分别返回 |
 | `bash scripts/verify-discovery.sh --failover` | 停止第二实例后单实例重试成功，恢复后重新观察到两个实例。此命令会临时停启第二个车辆容器，仅用于独立演示环境 |
 
-[验收脚本](scripts/verify_business.py) 使用第二个账号尝试访问第一个账号的车辆、行程、告警、驾驶月报和碳排报告，验证 403。它写入 11 月 15 日与 12 月 1 日零点两条行程。11 月只计一次超速，得分 98。10 L 燃油和 20 kWh 电量得到 10 × 2.31 + 20 × 0.581 = **34.720 kg**。连续生成两次后仅保留一条，回读数据和生成结果逐字段相同。
+[验收脚本](scripts/verify-business.sh) 使用第二个账号尝试访问第一个账号的车辆、行程、告警、驾驶月报和碳排报告，验证 403。它写入 11 月 15 日与 12 月 1 日零点两条行程。11 月只计一次超速，得分 98。10 L 燃油和 20 kWh 电量得到 10 × 2.31 + 20 × 0.581 = **34.720 kg**。连续生成两次后仅保留一条，回读数据和生成结果逐字段相同。
 
 ## 开发过程与设计决策
 

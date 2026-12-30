@@ -1,114 +1,38 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ENV_FILE="${ROOT_DIR}/.env"
-EXAMPLE_FILE="${ROOT_DIR}/.env.example"
-
-if [[ ! -f "${ENV_FILE}" ]]; then
-    cp "${EXAMPLE_FILE}" "${ENV_FILE}"
-    echo "已从 .env.example 创建本地 .env"
-fi
-
-python3 - "${ENV_FILE}" <<'PY'
-import base64
-import secrets
-import shlex
-import sys
-from pathlib import Path
-
-path = Path(sys.argv[1])
-lines = path.read_text(encoding="utf-8").splitlines()
-values = {}
-
-
-def parse_assignment(line):
-    if not line.lstrip() or line.lstrip().startswith("#") or "=" not in line:
-        return None
-    try:
-        parts = shlex.split(line, comments=False, posix=True)
-    except ValueError:
-        return None
-    if len(parts) != 1 or "=" not in parts[0]:
-        return None
-    key, value = parts[0].split("=", 1)
-    return key.strip(), value
-
-
-for line in lines:
-    assignment = parse_assignment(line)
-    if assignment is not None:
-        key, value = assignment
-        values[key] = value
-
-generated = []
-
-
-def ensure(key, default, placeholders=()):
-    current = values.get(key, "")
-    if not current or current in placeholders:
-        values[key] = default
-        generated.append(key)
-
-
-ensure(
-    "MYSQL_ROOT_PASSWORD",
-    secrets.token_urlsafe(24),
-    {"change_me", "your_secure_password_here", "your_mysql_root_password_here"},
-)
-ensure("JWT_SECRET", secrets.token_hex(32))
-ensure("MYSQL_NACOS_USER", "nacos")
-ensure(
-    "MYSQL_NACOS_PASSWORD",
-    secrets.token_urlsafe(24),
-    {"change_me", "change_me_nacos"},
-)
-ensure("NACOS_USERNAME", "nacos")
-ensure("NACOS_PASSWORD", "", {"your_nacos_admin_password"})
-ensure("NACOS_GROUP", "COURSE_GROUP")
-ensure(
-    "NACOS_AUTH_TOKEN",
-    base64.b64encode(secrets.token_bytes(32)).decode("ascii"),
-    {"change_me", "replace_with_base64_secret", "your_secure_base64_token_here"},
-)
-ensure(
-    "NACOS_AUTH_IDENTITY_KEY",
-    "nacos-" + secrets.token_hex(8),
-    {"change_me", "replace_me", "serverIdentity"},
-)
-ensure(
-    "NACOS_AUTH_IDENTITY_VALUE",
-    secrets.token_hex(32),
-    {"change_me", "replace_me", "security"},
-)
-ensure("NACOS_SERVER_ADDR", "nacos:8848")
-if values.get("NACOS_SERVER_ADDR") == "localhost:8848":
-    values["NACOS_SERVER_ADDR"] = "nacos:8848"
-    generated.append("NACOS_SERVER_ADDR")
-ensure("NACOS_CONSOLE_URL", "http://localhost:18080")
-ensure("CARBON_GASOLINE_FACTOR", "2.31")
-ensure("CARBON_GRID_FACTOR", "0.581")
-
-kept = []
-existing_keys = set()
-for line in lines:
-    assignment = parse_assignment(line)
-    if assignment is not None:
-        key = assignment[0]
-        existing_keys.add(key)
-        value = shlex.quote(values[key])
-        kept.append(f"{key}={value}")
-    else:
-        kept.append(line)
-
-for key in values:
-    if key not in existing_keys:
-        value = shlex.quote(values[key])
-        kept.append(f"{key}={value}")
-
-path.write_text("\n".join(kept).rstrip() + "\n", encoding="utf-8")
-print("已准备本地 Nacos/MySQL 环境变量：" + ", ".join(sorted(generated)))
-PY
-
-chmod 600 "${ENV_FILE}"
-echo "本地密钥仅写入 ${ENV_FILE}，不要提交该文件。"
+cd "$(dirname "$0")/.."
+umask 077
+for tool in openssl jq; do
+    command -v "$tool" >/dev/null || { echo "缺少 $tool" >&2; exit 1; }
+done
+[[ -f .env ]] || cp .env.example .env
+tmp=$(mktemp .env.tmp.XXXXXXXX)
+trap 'rm -f "$tmp"' EXIT
+# Keep existing credentials and comments. Never execute the contents of .env.
+awk -v mysql="$(openssl rand -hex 24)" -v jwt="$(openssl rand -hex 32)" \
+    -v token="$(openssl rand -base64 32)" -v identity="$(openssl rand -hex 8)" \
+    -v secret="$(openssl rand -hex 32)" '
+BEGIN {
+    defaults["MYSQL_ROOT_PASSWORD"]=mysql
+    defaults["JWT_SECRET"]=jwt
+    defaults["NACOS_AUTH_TOKEN"]=token
+    defaults["NACOS_AUTH_IDENTITY_KEY"]="nacos-" identity
+    defaults["NACOS_AUTH_IDENTITY_VALUE"]=secret
+    defaults["NACOS_USERNAME"]="nacos"
+    defaults["NACOS_PASSWORD"]=""
+    defaults["NACOS_GROUP"]="COURSE_GROUP"
+    defaults["NACOS_SERVER_ADDR"]="nacos:8848"
+    defaults["NACOS_CONSOLE_URL"]="http://localhost:18080"
+}
+/^[A-Z_]+=/{
+    key=substr($0,1,index($0,"=")-1)
+    value=substr($0,index($0,"=")+1)
+    seen[key]=1
+    if ((key in defaults) && (value == "" || value ~ /^(""|\047\047|change_me|your_mysql_root_password_here|your_secure_password_here|your_secure_base64_token_here|replace_with_base64_secret|serverIdentity|security|replace_me|your_nacos_admin_password)$/))
+        $0=key "=" defaults[key]
+}
+{print}
+END { for (key in defaults) if (!(key in seen)) print key "=" defaults[key] }
+' .env > "$tmp"
+mv "$tmp" .env
+echo "本地环境变量已准备，密钥仅保存在 .env。"

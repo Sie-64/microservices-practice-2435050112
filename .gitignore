@@ -14,4 +14,10 @@ target/
 # Maven
 .mvn/wrapper/maven-wrapper.jar
 .env
+.doc-build/
+.ppt-build/
+.ppt-artifact/
+.ppt-final-render/
+.ppt-inspect/
+.finalizer/
 
